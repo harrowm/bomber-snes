@@ -1,0 +1,122 @@
+//! The program running in `snes-rs`, headless: frames to run, work RAM and the picture processor to look at, pads to press.
+use crate::asm::{Rom, build_rom, variables};
+use snes_rs::cart::Cartridge;
+use snes_rs::machine::Console;
+use snes_rs::machine::ppu::Frame;
+use std::collections::HashMap;
+use std::path::Path;
+
+/// A running console, with the labels of the ROM in it and the names of the program's variables.
+pub struct Harness {
+    pub c: Console,
+    pub rom: Rom,
+    vars: HashMap<String, u32>,
+}
+
+impl Harness {
+    /// Build the program (as `make rom` does) and power it on.
+    pub fn boot() -> Self {
+        Self::with_defines(&[])
+    }
+
+    pub fn with_defines(defines: &[&str]) -> Self {
+        let rom = build_rom(defines).unwrap_or_else(|e| panic!("the program does not build:\n{e}"));
+        Self::from_rom(rom)
+    }
+
+    pub fn from_rom(rom: Rom) -> Self {
+        let cart = Cartridge::from_image(&rom.bytes).expect("a SNES image");
+        Harness {
+            c: Console::new(cart),
+            rom,
+            vars: variables(),
+        }
+    }
+
+    /// Run whole frames (a frame is a pass of the beam: 262 lines).
+    pub fn run_frames(&mut self, n: u32) {
+        for _ in 0..n {
+            self.c.run_frame();
+        }
+    }
+
+    /// A byte of work RAM by its address in bank 0 (the first 8 KiB) or its offset in the 128 KiB.
+    pub fn ram(&self, addr: u32) -> u8 {
+        self.c.snes.wram[addr as usize & 0x1FFFF]
+    }
+
+    pub fn word(&self, addr: u32) -> u16 {
+        u16::from(self.ram(addr)) | u16::from(self.ram(addr + 1)) << 8
+    }
+
+    pub fn set_word(&mut self, addr: u32, v: u16) {
+        self.c.snes.wram[addr as usize & 0x1FFFF] = v as u8;
+        self.c.snes.wram[(addr as usize + 1) & 0x1FFFF] = (v >> 8) as u8;
+    }
+
+    /// A direct-page variable of the program, by the name in `vars.s`.
+    pub fn var(&self, name: &str) -> u16 {
+        self.word(self.addr(name))
+    }
+
+    pub fn set_var(&mut self, name: &str, v: u16) {
+        self.set_word(self.addr(name), v);
+    }
+
+    fn addr(&self, name: &str) -> u32 {
+        *self
+            .vars
+            .get(name)
+            .unwrap_or_else(|| panic!("no variable {name} in vars.s"))
+    }
+
+    /// Hold these buttons (the JOY1 word: B Y Select Start Up Down Left Right A X L R) from the next frame.
+    pub fn press(&mut self, buttons: u16) {
+        self.c.snes.joypads.pads[0] = buttons;
+    }
+
+    /// The picture of the last frame.
+    pub fn frame(&self) -> Frame {
+        self.c.snes.ppu.frame()
+    }
+
+    /// A pixel as 0xRRGGBB.
+    pub fn pixel(&self, x: usize, y: usize) -> u32 {
+        let f = self.frame();
+        f.pixels[y * f.width + x] & 0xFF_FFFF
+    }
+
+    /// Write the picture as a PNG.
+    pub fn shot(&self, path: impl AsRef<Path>) {
+        let f = self.frame();
+        if let Some(dir) = path.as_ref().parent() {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let file = std::fs::File::create(path).unwrap();
+        let mut enc = png::Encoder::new(
+            std::io::BufWriter::new(file),
+            f.width as u32,
+            f.height as u32,
+        );
+        enc.set_color(png::ColorType::Rgb);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut w = enc.write_header().unwrap();
+        let data: Vec<u8> = f
+            .pixels
+            .iter()
+            .flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8])
+            .collect();
+        w.write_image_data(&data).unwrap();
+    }
+}
+
+/// The picture processor's colour (0bbbbbgggggrrrrr) as the 0xRRGGBB the emulator draws.
+pub fn rgb15(c: u16) -> u32 {
+    let (r, g, b) = (
+        u32::from(c & 31),
+        u32::from(c >> 5 & 31),
+        u32::from(c >> 10 & 31),
+    );
+    let up = |v: u32| v << 3 | v >> 2;
+    up(r) << 16 | up(g) << 8 | up(b)
+}
