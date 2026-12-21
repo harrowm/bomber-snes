@@ -70,6 +70,8 @@ Game_New:
     stz v_bonus
     stz v_level
     stz v_dist
+    lda #GROUND_TOP
+    sta v_tlo                   ; the real hills
     lda #3
     sta v_lives
     jsr Level_Set

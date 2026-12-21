@@ -603,3 +603,29 @@ fn the_table_is_kept_in_the_battery_ram_and_comes_back_at_the_next_power_on() {
     h3.run_frames(40);
     assert_eq!(h3.word(HISCORE), 0x5000);
 }
+
+#[test]
+fn the_air_page_icons_stay_clear_of_the_hills_for_the_whole_page() {
+    let mut h = Harness::boot();
+    h.run_frames(60);
+    while h.var("v_page") != 2 || h.var("v_state") != 0 {
+        h.run_frames(5);
+    }
+    h.run_frames(120); // the rows have come in
+    let mut top = 999;
+    while h.var("v_page") == 2 {
+        h.run_frames(5);
+        // the icons are in the left 80 pixels, down to line 147 at the lowest; the ground is the only green on the page
+        for x in 0..80 {
+            for y in 70..200 {
+                let p = h.pixel(x, y);
+                let (r, g, b) = ((p >> 16) & 255, (p >> 8) & 255, p & 255);
+                if g > r + 60 && g > b + 60 {
+                    top = top.min(y);
+                    break;
+                }
+            }
+        }
+    }
+    assert!(top > 148, "the hills reach line {top}, into the icons");
+}

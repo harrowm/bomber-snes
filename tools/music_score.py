@@ -51,7 +51,7 @@ def arp(c):
 
 
 def bass(c, kind):
-    r = CH[c][0]
+    r = CH[c][0] + 12      # (an octave above the chord's root: the notes below about 100 Hz were a hum)
     o = r + 12
     f = r + 7
     if kind == 'drive':      # eighths with the octave jumping

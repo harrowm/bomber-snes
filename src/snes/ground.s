@@ -13,12 +13,13 @@
 ; ============================================================================================================
 GROUND_TOP = 120                ; the highest the surface goes (a line number) and the lowest
 GROUND_BOTTOM = 200
+TITLE_TOP = 152                 ; the title's hills stay below its pages' icons (the lowest of which ends at line 147)
 GROUND_AHEAD = 33               ; the world column that must be in the map: the screen's 32, and a partly shown 33rd
 
 Ground_Init:
     a16
     i16
-    lda #GROUND_TOP
+    lda #TITLE_TOP              ; (the program starts at the title)
     sta v_tlo
     lda #GROUND_BOTTOM
     sta v_thi

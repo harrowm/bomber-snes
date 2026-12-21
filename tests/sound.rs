@@ -72,7 +72,7 @@ fn the_driver_is_uploaded_whole_and_runs_and_the_title_tune_is_playing() {
     );
     assert_eq!(ram(&h, PLAYING), 1);
     assert_eq!(ram(&h, TUNE), 0, "the title's tune");
-    assert_eq!(ram(&h, SPEED), 10);
+    assert_eq!(ram(&h, SPEED), 13);
 }
 
 #[test]
@@ -146,13 +146,13 @@ fn notes_are_the_pitches_of_the_score_and_the_level_moves_the_key_and_the_tempo(
     // the first lead note of the game tune is A4 (MIDI 69)
     assert_eq!(pitch(&h, 0), pitch_of(69));
     assert_eq!(ram(&h, KEY), 0);
-    assert_eq!(ram(&h, SPEED), 8);
+    assert_eq!(ram(&h, SPEED), 10);
     // level 8: two steps up, a key two semitones a step, and the tune two ticks a step quicker
     h.sound(CMD_LEVEL, 8);
     h.run_frames(2);
     assert_eq!(ram(&h, LEVEL), 8);
     assert_eq!(ram(&h, KEY), 4);
-    assert_eq!(ram(&h, SPEED), 6);
+    assert_eq!(ram(&h, SPEED), 8);
     h.sound(CMD_GAME, 0);
     h.run_frames(4);
     assert_eq!(pitch(&h, 0), pitch_of(69 + 4), "A4 four semitones up");
@@ -160,7 +160,7 @@ fn notes_are_the_pitches_of_the_score_and_the_level_moves_the_key_and_the_tempo(
     h.sound(CMD_LEVEL, 15);
     h.run_frames(2);
     assert_eq!(ram(&h, KEY), 6);
-    assert_eq!(ram(&h, SPEED), 5);
+    assert_eq!(ram(&h, SPEED), 7);
 }
 
 #[test]
@@ -169,7 +169,7 @@ fn the_title_tune_goes_round_and_round() {
     let mut best = 0;
     let mut wraps = 0;
     let mut last = 0u16;
-    for _ in 0..1700 {
+    for _ in 0..2200 {
         h.run_frames(1);
         let p = u16::from(ram(&h, CH_PTR_L)) | u16::from(ram(&h, CH_PTR_H)) << 8;
         if p < last {
@@ -182,7 +182,7 @@ fn the_title_tune_goes_round_and_round() {
     }
     assert!(
         wraps >= 1,
-        "the 16 bars (about 27 s) came round at least once in 28 s"
+        "the 16 bars (about 28 s) came round at least once in 37 s"
     );
 }
 

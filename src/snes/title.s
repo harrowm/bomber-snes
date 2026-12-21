@@ -29,6 +29,8 @@ Title_Enter:
     jsr Level_Set
     lda #TITLE_PACE
     sta v_pace
+    lda #TITLE_TOP
+    sta v_tlo                   ; low hills from now on: the pages' icons are above them
     lda #SND_TITLE
     jsr Sound_Start
     stz v_alive                 ; no ship: nothing on the ground takes aim
@@ -178,9 +180,9 @@ Page_Air:
     a16
     i16
     line_c PAGE_ROW,TxtAir
-    line_i PAGE_ROW + 4,SPR_BLIMP,SPR_BLIMP_W,SPR_BLIMP_H,TxtBlimp,TxtPtsBlimp
-    line_i PAGE_ROW + 8,SPR_FIGHTER1,SPR_FIGHTER1_W,SPR_FIGHTER1_H,TxtFighter,TxtPtsFighter
-    line_i PAGE_ROW + 12,SPR_FIGHTER2,SPR_FIGHTER2_W,SPR_FIGHTER2_H,TxtJet,TxtPtsJet
+    line_i PAGE_ROW + 3,SPR_BLIMP,SPR_BLIMP_W,SPR_BLIMP_H,TxtBlimp,TxtPtsBlimp
+    line_i PAGE_ROW + 6,SPR_FIGHTER1,SPR_FIGHTER1_W,SPR_FIGHTER1_H,TxtFighter,TxtPtsFighter
+    line_i PAGE_ROW + 9,SPR_FIGHTER2,SPR_FIGHTER2_W,SPR_FIGHTER2_H,TxtJet,TxtPtsJet
     line_c 24,TxtPress
     rts
 

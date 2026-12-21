@@ -768,7 +768,7 @@ Bits:
 Instruments:
     byte SRC_PULSE50, $DF, $AC, 28  ; the lead
     byte SRC_PULSE25, $DF, $8C, 16  ; the harmony
-    byte SRC_TRIANGLE, $FF, $E0, 32  ; the bass
+    byte SRC_TRIANGLE, $FF, $6A, 30  ; the bass: plucked (it dies away to a third of its level), not held
     byte SRC_PULSE50, $BF, $34, 14  ; the arpeggio
     byte SRC_NOISE, $DF, $00, 80  ; the drums (a hit sets its own)
 

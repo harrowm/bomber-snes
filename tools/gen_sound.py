@@ -62,7 +62,8 @@ SAMPLES = [
     ("Pulse50", cycle(lambda t: 1 if t < 0.5 else -1), True),
     ("Triangle", cycle(lambda t: 1 - 4 * abs(t - 0.5)), True),
     ("Saw", cycle(lambda t: 2 * t - 1), True),
-    ("Pulse25", cycle(lambda t: 1 if t < 0.25 else -1), True),
+    # (Pulse25 has no DC offset: a quarter high, three quarters low and a third as far)
+    ("Pulse25", cycle(lambda t: 1.0 if t < 0.25 else -1 / 3), True),
     ("Noise", None, True),
     ("Sine", cycle(lambda t: math.sin(2 * math.pi * t)), True),
 ]
@@ -157,11 +158,11 @@ def split_long(ev):
 
 
 TUNES = [  # label, bars, speed (ticks of 1/121 s a step), next: 'loop', a tune number, 'restore' or 'none'
-    ("Title", M.title_tune(), 10, "loop"),
-    ("Game", M.game_tune(), 8, "loop"),
-    ("Start", M.start_tune(), 9, 1),
-    ("Extra", M.extra_tune(), 5, "restore"),
-    ("Over", M.over_tune(), 12, "none"),
+    ("Title", M.title_tune(), 13, "loop"),
+    ("Game", M.game_tune(), 10, "loop"),
+    ("Start", M.start_tune(), 11, 1),
+    ("Extra", M.extra_tune(), 6, "restore"),
+    ("Over", M.over_tune(), 14, "none"),
 ]
 
 

@@ -360,27 +360,33 @@ BLIMP = [blimp(f) for f in range(4)]
 
 # ---- the fighters: they face left (they come in from the right) ---------------------------------------------------------
 def fighter1(frame):
+    """A yellow and orange interceptor with a blunt nose, a blue canopy and twin tail fins: nothing like the player's white ship."""
     c = Canvas(36, 14)
-    # the fuselage, pointed nose at the left
-    c.poly_rows({4: (6, 30), 5: (3, 33), 6: (1, 34), 7: (3, 33), 8: (6, 31)}, 'w')
-    c.poly_rows({7: (3, 33), 8: (6, 31)}, 'l')
-    c.hline(9, 30, 8, 's')
-    c.put(1, 6, 'r'); c.put(2, 6, 'r')
+    # the fuselage, nose to the left: yellow on top, orange below, a brown belly
+    c.poly_rows({4: (6, 30), 5: (3, 33), 6: (1, 34)}, 'y')
+    c.poly_rows({7: (1, 34), 8: (3, 33)}, 'o')
+    c.poly_rows({9: (7, 30)}, 'n')
+    c.hline(2, 33, 6, 'o')
+    c.put(1, 6, 'k'); c.put(1, 7, 'k')                                                # a dark nose cone
+    # the intake
+    c.rect(6, 7, 9, 8, 'd')
     # the canopy
-    c.ell(11, 4, 3.2, 2, lambda dx, dy: 'w' if dx < 0 and dy < 0 else 'c')
-    # the swept wing, flexing
+    c.ell(13, 4, 3.6, 2.2, lambda dx, dy: 'c' if dx < -0.1 and dy < 0 else 'b')
+    # stripes
+    c.rect(20, 4, 21, 8, 'r')
+    c.rect(24, 4, 24, 8, 'k')
+    # the wing seen from the side, flexing; the lower one and a tip
     flex = [0, 1, 2, 1][frame]
-    c.poly_rows({9: (14, 26), 10: (16 + flex, 28 + flex), 11: (19 + flex, 31 + flex)}, 's')
-    c.poly_rows({9: (14, 20), 10: (16 + flex, 22 + flex)}, 'l')
-    c.hline(19 + flex, 31 + flex, 11, 'd')
-    c.poly_rows({3: (28, 31), 2: (29, 33), 1: (30, 34), 0: (31, 35)}, 'r')           # the tail fin
-    c.poly_rows({0: (33, 35)}, 'R')
-    c.hline(14, 26, 9, 'l')
-    # red roundels
-    c.put(18, 6, 'r'); c.put(19, 6, 'r'); c.put(18, 5, 'r'); c.put(19, 5, 'r')
+    c.poly_rows({9: (14, 27), 10: (17 + flex, 30 + flex), 11: (20 + flex, 33 + flex)}, 'n')
+    c.hline(14, 27, 9, 'o')
+    c.hline(20 + flex, 33 + flex, 11, 'r')
+    # twin tail fins
+    c.poly_rows({3: (27, 30), 2: (28, 32), 1: (29, 34), 0: (30, 35)}, 'o')
+    c.poly_rows({3: (27, 28), 2: (28, 29), 1: (29, 30), 0: (30, 31)}, 'y')
+    c.put(35, 0, 'r'); c.put(34, 1, 'r')
     # an exhaust
     c.put(35, 6, ['o', 'y', 'o', 'r'][frame])
-    c.put(34, 6, ['y', 'o', 'y', 'o'][frame])
+    c.put(35, 7, ['y', 'o', 'y', 'o'][frame])
     c = c.resample(32, 12)
     c.outline('k')
     return c.rows()
