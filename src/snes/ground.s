@@ -8,7 +8,7 @@
 ; heights of the line's ends, measured from the top of a tile, the tile that shows it. A column is 28 tiles, built in COLBUF
 ; and sent by one DMA with the video RAM address stepping down the column (32 words a tile).
 ;
-; The surface is level ground (a shelf, where things will be put) and then three or four hills, each a few columns of slope of
+; The surface is level ground (a shelf, where things will be put) and then two or three hills, each a few columns of slope of
 ; 2, 4, 6 or 8 lines a column, mostly turning the other way from the last.
 ; ============================================================================================================
 GROUND_TOP = 120                ; the highest the surface goes (a line number) and the lowest
@@ -26,8 +26,8 @@ Ground_Init:
     sta HEIGHTS                 ; the surface at column 0
     lda #$FFFF
     sta v_gen                   ; no column made yet
-    lda #$D000
-    sta v_pace                  ; a pixel a frame, nearly: 50 pixels a second
+    lda #217
+    sta v_pace                  ; 0.85 of a pixel a frame: 51 pixels a second
     lda #1
     sta v_hprev
     sta v_seg                   ; one hill to come before the first shelf
@@ -41,17 +41,29 @@ Ground_Init:
     bne @fill
     rts
 
-; The ground moves: its position grows by the pace (in 65536ths of a pixel a frame), the scroll register will be sent in the
+; The ground moves: its position grows by the pace (in 256ths of a pixel a frame), the scroll register will be sent in the
 ; blank, and a column that is about to come into view is made.
 Ground_Scroll:
     a16
     i16
-    lda v_wxf
+    lda v_pace
+    and #$00FF
     clc
-    adc v_pace
-    sta v_wxf
-    lda v_wx
-    adc #0
+    adc v_wxf
+    sta t0
+    and #$00FF
+    sta v_wxf                   ; the fraction of a pixel, in 256ths
+    lda t0
+    xba
+    and #$00FF                  ; what carried over: a whole pixel or not
+    sta t0
+    lda v_pace
+    xba
+    and #$00FF                  ; the whole pixels of the pace
+    clc
+    adc t0
+    clc
+    adc v_wx
     sta v_wx
     and #511
     sta v_hofs
@@ -170,7 +182,7 @@ Ground_Make:
     sta v_colvram
     lda #1
     sta v_colpend
-    rts
+    jmp Column_Made             ; (the game counts its columns)
 
 ; A signed height (in lines from a tile's top) -> the table's index: held between GROUND_LO and GROUND_HI, then in steps of 2.
 Ground_Clamp:
@@ -230,14 +242,14 @@ Ground_Stretch:
     jsr Rand
     and #3
     clc
-    adc #4                      ; 4 to 7 columns of level ground
+    adc #8                      ; 8 to 11 columns of level ground
     sta v_trun
     jsr Rand
     and #1
     clc
-    adc #3                      ; then three or four hills
+    adc #2                      ; then two or three hills
     sta v_seg
-    rts
+    jmp Shelf_Made              ; (the game puts its targets on the shelf)
 
 ; The column in COLBUF goes to the map: one DMA of 28 words, video RAM stepping 32 words after each.
 Ground_Send:

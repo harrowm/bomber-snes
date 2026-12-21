@@ -11,6 +11,8 @@ pub struct Harness {
     pub c: Console,
     pub rom: Rom,
     vars: HashMap<String, u32>,
+    /// The picture of the last whole frame, taken where the frame ended (before the program was run on to its wait).
+    shown: Option<Frame>,
 }
 
 impl Harness {
@@ -30,6 +32,7 @@ impl Harness {
             c: Console::new(cart),
             rom,
             vars: variables(),
+            shown: None,
         }
     }
 
@@ -38,6 +41,7 @@ impl Harness {
         for _ in 0..n {
             self.c.run_frame();
         }
+        self.shown = Some(self.c.snes.ppu.frame()); // (the picture is of the frame that has just ended, whole)
         self.settle();
     }
 
@@ -50,7 +54,9 @@ impl Harness {
             }
             self.c.step();
         }
-        panic!("the main loop did not come back to its wait");
+        let pc = self.c.cpu.regs.pc24();
+        let near = self.rom.label_before(pc);
+        panic!("the main loop did not come back to its wait (at {pc:06X}, after {near})");
     }
 
     /// A byte of work RAM by its address in bank 0 (the first 8 KiB) or its offset in the 128 KiB.
@@ -88,9 +94,9 @@ impl Harness {
         self.c.snes.joypads.pads[0] = buttons;
     }
 
-    /// The picture of the last frame.
-    pub fn frame(&self) -> Frame {
-        self.c.snes.ppu.frame()
+    /// The picture of the last whole frame (as `run_frames` left it).
+    pub fn frame(&self) -> &Frame {
+        self.shown.as_ref().expect("no frame has been run yet")
     }
 
     /// A pixel as 0xRRGGBB.

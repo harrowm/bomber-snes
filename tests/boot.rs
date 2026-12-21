@@ -34,8 +34,8 @@ fn it_boots_to_the_backdrop_colour_and_counts_frames() {
         h.var("v_frame")
     );
     // the backdrop is the sky (a colour for each line, Phase 1): the same all along a line, and not black
-    assert_eq!(h.pixel(10, 10), h.pixel(250, 10), "the backdrop");
-    assert_ne!(h.pixel(10, 10), 0);
+    assert_eq!(h.pixel(10, 60), h.pixel(250, 60), "the backdrop");
+    assert_ne!(h.pixel(10, 60), 0);
     assert_eq!(h.pixel(250, 220), h.pixel(3, 220));
     let n = h.var("v_frame");
     h.run_frames(60);
@@ -48,7 +48,11 @@ fn it_boots_to_the_backdrop_colour_and_counts_frames() {
 fn work_ram_is_cleared_and_the_pad_is_read() {
     let mut h = Harness::boot();
     h.run_frames(14);
-    assert_eq!(h.var("v_state"), 0);
+    assert_eq!(
+        h.var("v_state"),
+        1,
+        "the game starts itself, until the title comes first (Phase 6)"
+    );
     assert_eq!(h.var("v_pad"), 0);
     h.press(0x8100); // B and Right
     h.run_frames(3);

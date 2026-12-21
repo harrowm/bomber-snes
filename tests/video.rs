@@ -100,6 +100,15 @@ fn font_tiles() -> Vec<[u8; 16]> {
 fn text_is_drawn_as_the_font_says_on_its_own_layer() {
     let mut h = boot();
     h.set_var("v_sky", 0);
+    h.set_var("v_quiet", 3);
+    // "BOMBER" at column 13, row 12 (written into the text map as the program's text routine would)
+    for (n, ch) in "BOMBER".chars().enumerate() {
+        h.set_word(
+            0x0500 + 2 * (12 * 32 + 13 + n as u32),
+            (ch as u16 - 32) | 0x2000,
+        );
+    }
+    h.set_var("v_dirty", 0xFF);
     h.run_frames(3);
     let tiles = font_tiles();
     let (ink, shadow) = (rgb15(0x7FFF), rgb15(0x2000));

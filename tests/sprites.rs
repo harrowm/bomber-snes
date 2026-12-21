@@ -18,6 +18,7 @@ const T_BOOM: u16 = 4;
 fn boot() -> Harness {
     let mut h = Harness::boot();
     h.run_frames(14);
+    h.set_var("v_quiet", 1); // the sky and the ground are empty: only what the test makes
     h
 }
 
@@ -181,13 +182,29 @@ fn the_ship_moves_two_pixels_a_frame_and_stops_at_the_edges() {
     h.press(UP);
     h.run_frames(200);
     assert_eq!(ship(&h).1, 24, "below the score line");
-    h.press(DOWN);
-    h.run_frames(200);
-    assert_eq!(ship(&h).1, 190);
+    // (flying down ends in the ground: see the next test)
 }
 
 #[test]
-fn firing_sends_bullets_six_pixels_a_frame_at_most_four_at_a_time() {
+fn the_ship_flies_into_the_ground_and_is_wrecked() {
+    let mut h = boot();
+    assert_eq!(h.var("v_lives"), 3);
+    h.press(DOWN);
+    let mut frames = 0;
+    while h.var("v_state") == 1 {
+        h.run_frames(1);
+        frames += 1;
+        assert!(frames < 200, "the ship never met the ground");
+    }
+    assert_eq!(h.var("v_state"), 2, "the wreck");
+    assert_eq!(h.var("v_lives"), 2);
+    assert_eq!(h.var("v_alive"), 0);
+    assert!(of_kind(&h, T_SHIP).is_empty(), "the ship is gone");
+    assert_eq!(of_kind(&h, T_BOOM).len(), 1, "and a blast in its place");
+}
+
+#[test]
+fn firing_sends_bullets_five_pixels_a_frame_at_most_six_at_a_time() {
     let mut h = boot();
     h.press(UP);
     h.run_frames(30); // (up above the title's text, which hides what flies under it)
@@ -208,20 +225,20 @@ fn firing_sends_bullets_six_pixels_a_frame_at_most_four_at_a_time() {
         pending = was;
         let bullets = of_kind(&h, T_BULLET);
         most = most.max(bullets.len());
-        assert!(bullets.len() <= 4, "{} bullets", bullets.len());
+        assert!(bullets.len() <= 6, "{} bullets", bullets.len());
         if let Some(&s) = bullets.first() {
             let x = field(&h, s, O_X) as i16 as i32;
             if let Some((ls, lx)) = last
                 && ls == s
             {
-                assert_eq!(x - lx, 6, "a bullet flies 6 pixels a frame");
+                assert_eq!(x - lx, 5, "a bullet flies 5 pixels a frame");
             }
             last = Some((s, x));
         }
     }
     assert_eq!(
-        most, 4,
-        "four bullets are in the air at the fastest rate of fire"
+        most, 5,
+        "five bullets are in the air at the fastest rate of fire"
     );
     h.press(0);
     h.run_frames(50);
@@ -247,10 +264,10 @@ fn bullets_leave_the_nose_of_the_ship_and_the_rate_is_one_in_eight_frames() {
     let mut spawned = 0;
     for _ in 0..80 {
         h.run_frames(1);
-        // a bullet's first frame leaves it 6 pixels from where it began
+        // a bullet's first frame leaves it 5 pixels from where it began
         if of_kind(&h, T_BULLET)
             .iter()
-            .any(|&s| field(&h, s, O_X) as i32 == x + 36 + 6)
+            .any(|&s| field(&h, s, O_X) as i32 == x + 36 + 5)
         {
             spawned += 1;
         }
@@ -264,7 +281,7 @@ fn bullets_leave_the_nose_of_the_ship_and_the_rate_is_one_in_eight_frames() {
 #[test]
 fn a_bomb_falls_in_an_arc_and_bursts_on_the_ground_which_carries_the_blast_away() {
     let mut h = boot();
-    h.set_var("v_pace", 0x8000);
+    h.set_var("v_pace", 0x0080);
     h.press(A);
     h.run_frames(1);
     h.press(0);

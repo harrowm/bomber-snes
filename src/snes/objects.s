@@ -1,20 +1,71 @@
 ; ============================================================================================================
-; The objects: a table of 32 records (vars.s has their fields), each a kind with a routine that runs every frame, and a frame of
-; the art to show. Positions are screen pixels with 8 bits of fraction, speeds are 256ths of a pixel a frame.
+; The objects: a table of 40 records (vars.s has their fields), each a kind with a routine that runs every frame and a row in
+; KindTable that says what it looks like and what can hurt it. Positions are screen pixels with 8 bits of fraction, speeds are
+; 256ths of a pixel a frame. Things that stand on the ground (F_GROUND) keep their place in the world in O_A and are put on the
+; screen from it, so they cannot slip against the ground that is scrolled under them.
 ; ============================================================================================================
 SHIP_SPEED = 2                  ; pixels a frame (120 a second)
 SHIP_X_MAX = 256 - 40 - 8
-SHIP_Y_MIN = 24                 ; (the score line is above)
+SHIP_Y_MIN = PLAY_TOP
 SHIP_Y_MAX = 190
-BULLET_SPEED = $0600            ; 6 pixels a frame
-BULLETS_MAX = 4
+BULLET_SPEED = $0500            ; 5 pixels a frame
+BULLETS_MAX = 6
 FIRE_DELAY = 7
 BOMB_DELAY = 20
 BOMB_GRAVITY = $000C            ; as the GS game's fall, per frame: a bomb from the ship's height takes about a second
 BOMB_FALL_MAX = $0600
 BOOM_FRAME_TIME = 3
+BLAST_REACH = 24                ; a bomb takes the targets this near its middle, across
+SHIP_BOX_X = 5                  ; the ship's box is a little smaller than its picture
+SHIP_BOX_Y = 3
+SHIP_BOX_W = SPR_SHIP_W - 12
+SHIP_BOX_H = SPR_SHIP_H - 6
+SCORE_FRAMES = 132              ; the points of a blimp float for this long
 
-; A new object of kind A in a free place (cleared); back with Y = its offset and carry clear, or carry set if the table is full.
+; one row of eight words a kind: its first picture, its pictures less one (a mask), its width and height, its points (BCD), its
+; flags, its hit points, spare
+KindTable:
+    word 0, 0, 0, 0, 0, 0, 0, 0
+    word SPR_SHIP, 3, SPR_SHIP_W, SPR_SHIP_H, 0, 0, 1, 0
+    word SPR_BULLET, 1, SPR_BULLET_W, SPR_BULLET_H, 0, F_SHOT, 1, 0
+    word SPR_BOMB, 3, SPR_BOMB_W, SPR_BOMB_H, 0, F_SHOT, 1, 0
+    word SPR_BOOM, 7, SPR_BOOM_W, SPR_BOOM_H, 0, 0, 1, 0
+    word SPR_TANK, 3, SPR_TANK_W, SPR_TANK_H, $25, F_GROUND | F_BOMB | F_ANIM | F_HURT, 1, 0
+    word SPR_FUEL, 3, SPR_FUEL_W, SPR_FUEL_H, $50, F_GROUND | F_BOMB | F_BULLET | F_ANIM, 1, 0
+    word SPR_ROCKET_GROUND, 3, SPR_ROCKET_GROUND_W, SPR_ROCKET_GROUND_H, $75, F_GROUND | F_BOMB | F_BULLET | F_ANIM | F_HURT, 1, 0
+    word SPR_ROCKET_FLYING, 3, SPR_ROCKET_FLYING_W, SPR_ROCKET_FLYING_H, $75, F_BOMB | F_BULLET | F_ANIM | F_HURT, 1, 0
+    word SPR_DOME, 3, SPR_DOME_W, SPR_DOME_H, $100, F_GROUND | F_BOMB | F_HURT, 1, 0
+    word SPR_BLIMP, 3, SPR_BLIMP_W, SPR_BLIMP_H, $300, F_BULLET | F_ANIM | F_HURT, 2, 0
+    word SPR_FIGHTER1, 3, SPR_FIGHTER1_W, SPR_FIGHTER1_H, $100, F_BULLET | F_ANIM | F_HURT, 1, 0
+    word SPR_FIGHTER2, 3, SPR_FIGHTER2_W, SPR_FIGHTER2_H, $125, F_BULLET | F_ANIM | F_HURT, 1, 0
+    word SPR_SHELL, 3, SPR_SHELL_W, SPR_SHELL_H, 0, F_HURT | F_ANIM, 1, 0
+    word SPR_BURST, 3, SPR_BURST_W, SPR_BURST_H, 0, F_HURT, 1, 0
+    word SPR_POINTS, 1, SPR_POINTS_W, SPR_POINTS_H, 0, 0, 1, 0
+assert * - KindTable == KINDS * 16, error, "one row of eight words a kind"
+
+UpdateTable:
+    word 0
+    word Ship_Update & $FFFF
+    word Bullet_Update & $FFFF
+    word Bomb_Update & $FFFF
+    word Boom_Update & $FFFF
+    word Tank_Update & $FFFF
+    word Nothing_Update & $FFFF  ; fuel
+    word Rocket_Update & $FFFF
+    word RocketUp_Update & $FFFF
+    word Dome_Update & $FFFF
+    word Blimp_Update & $FFFF
+    word Fighter1_Update & $FFFF
+    word Fighter2_Update & $FFFF
+    word Shell_Update & $FFFF
+    word Burst_Update & $FFFF
+    word Score_Update & $FFFF
+
+Nothing_Update:
+    rts
+
+; A new object of kind A in a free place (cleared, with the kind's hit points); back with Y = its offset and carry clear, or carry
+; set if the table is full.
 Obj_New:
     a16
     i16
@@ -47,6 +98,13 @@ Obj_New:
     ply
     pla
     sta OBJ_BASE + O_TYPE,y
+    asl a
+    asl a
+    asl a
+    asl a
+    tax
+    lda KindTable + 12,x
+    sta OBJ_BASE + O_HP,y
     clc
     rts
 
@@ -114,7 +172,32 @@ Obj_Free:
     sta OBJ_BASE + O_TYPE,y
     rts
 
-; Every object runs its routine (which is given its offset in Y).
+; All the objects of the air and the ship's shots are gone (a new ship starts in a clear sky); the ground's stay.
+Objs_ClearAir:
+    a16
+    i16
+    ldy #0
+@each:
+    lda OBJ_BASE + O_TYPE,y
+    cmp #T_ROCKET_UP
+    beq @kill
+    cmp #T_BLIMP
+    bcc @next
+    cmp #T_SCORE
+    bcs @next
+@kill:
+    lda #T_NONE
+    sta OBJ_BASE + O_TYPE,y
+@next:
+    tya
+    clc
+    adc #OBJ_SIZE
+    tay
+    cpy #OBJ_COUNT * OBJ_SIZE
+    bcc @each
+    rts
+
+; Every object runs its routine (which is given its offset in Y; a routine that calls another must find it again in v_cur).
 Objs_Update:
     a16
     i16
@@ -123,6 +206,24 @@ Objs_Update:
     sty v_cur
     lda OBJ_BASE + O_TYPE,y
     beq @next
+    asl a
+    asl a
+    asl a
+    asl a
+    tax
+    lda KindTable + 10,x
+    and #F_GROUND
+    beq @routine
+    lda OBJ_BASE + O_A,y        ; it is where it stands in the world, less how far the world has gone
+    sec
+    sbc v_wx
+    sta OBJ_BASE + O_X,y
+    cmp #-64
+    bpl @routine
+    jsr Obj_Free                ; gone off the left
+    bra @next
+@routine:
+    lda OBJ_BASE + O_TYPE,y
     asl a
     tax
     jsr (UpdateTable,x)
@@ -146,11 +247,30 @@ Objs_Draw:
     sty v_cur
     lda OBJ_BASE + O_TYPE,y
     beq @next
+    asl a
+    asl a
+    asl a
+    asl a
+    tax
+    lda KindTable + 10,x
+    and #F_ANIM
+    beq @explicit
+    lda v_frame                 ; the pictures go round, a new one every 4 frames
+    lsr a
+    lsr a
+    and KindTable + 2,x
+    clc
+    adc KindTable,x
+    bra @frame
+@explicit:
+    lda OBJ_BASE + O_FR,y
+@frame:
+    pha
     lda OBJ_BASE + O_X,y
     sta t0
     lda OBJ_BASE + O_Y,y
     sta t1
-    lda OBJ_BASE + O_FR,y
+    pla
     jsr Sprite_Put
     ldy v_cur
 @next:
@@ -162,25 +282,7 @@ Objs_Draw:
     bcc @each
     jmp Sprites_End
 
-UpdateTable:
-    word 0
-    word Ship_Update & $FFFF
-    word Bullet_Update & $FFFF
-    word Bomb_Update & $FFFF
-    word Boom_Update & $FFFF
-
-; ---- the ship --------------------------------------------------------------------------------------------------------
-Game_Init:
-    a16
-    i16
-    lda #T_SHIP
-    jsr Obj_New
-    lda #24
-    sta OBJ_BASE + O_X,y
-    lda #90
-    sta OBJ_BASE + O_Y,y
-    rts
-
+; ---- the ship -----------------------------------------------------------------------------------------------------
 Ship_Update:
     a16
     i16
@@ -250,7 +352,6 @@ Ship_Update:
     jsr Obj_Count
     cmp #BULLETS_MAX
     bcs @fired
-    ldy v_cur
     lda #T_BULLET
     jsr Obj_New
     bcs @fired
@@ -269,6 +370,8 @@ Ship_Update:
     sta OBJ_BASE + O_FR,y
     lda #FIRE_DELAY
     sta v_fire
+    lda #SND_FIRE
+    jsr Sound_Start
 @fired:
     lda v_bombs
     beq @can_bomb
@@ -298,10 +401,13 @@ Ship_Update:
     sta OBJ_BASE + O_FR,y
     lda #BOMB_DELAY
     sta v_bombs
+    lda #SND_BOMB
+    jsr Sound_Start
 @done:
     ldy v_cur
     rts
 
+; ---- the ship's shots -----------------------------------------------------------------------------------------------
 Bullet_Update:
     a16
     i16
@@ -316,6 +422,15 @@ Bullet_Update:
     bmi @alive
     jmp Obj_Free
 @alive:
+    clc
+    adc v_wx
+    adc #SPR_BULLET_W
+    jsr Ground_Height           ; the ground where the bullet is
+    ldy v_cur
+    cmp OBJ_BASE + O_Y,y
+    bpl @fine
+    jmp Obj_Free                ; into the ground
+@fine:
     rts
 
 ; The bomb falls: forward at first, then gravity pulls it down; where it meets the ground it bursts.
@@ -355,45 +470,84 @@ Bomb_Update:
     sbc #SPR_BOMB_H             ; the surface, less the bomb's height: the bomb's top when it touches
     cmp OBJ_BASE + O_Y,y
     bpl @falling                ; (the bomb is still above it)
-    jmp Bomb_Burst
+    jmp Blast
 @falling:
     rts
 
-; The bomb at Y bursts on the ground: a blast where it is, and the bomb is gone.
-Bomb_Burst:
+; A blast where the bomb at Y is: a boom there, every target that a bomb kills and is near goes, and the bomb is spent.
+Blast:
     a16
     i16
     lda OBJ_BASE + O_X,y
-    sta t6
+    sta u0
     lda OBJ_BASE + O_Y,y
-    sta t7
+    sta u1
     jsr Obj_Free
     lda #T_BOOM
     jsr Obj_New
     bcs @none
-    lda t6
+    lda u0
     sec
     sbc #(SPR_BOOM_W - SPR_BOMB_W) / 2
     sta OBJ_BASE + O_X,y
-    lda t7
+    lda u1
     sec
     sbc #SPR_BOOM_H - SPR_BOMB_H - 2
     sta OBJ_BASE + O_Y,y
     lda #SPR_BOOM
     sta OBJ_BASE + O_FR,y
 @none:
+    lda #SND_BOOM
+    jsr Sound_Start
+    ; the targets near: the middle of the blast across
+    lda u0
+    clc
+    adc #SPR_BOMB_W / 2
+    sta u0                      ; (Target_Hit uses u2 and up: the middle is kept in u0)
+    ldy #0
+@each:
+    lda OBJ_BASE + O_TYPE,y
+    beq @next
+    asl a
+    asl a
+    asl a
+    asl a
+    tax
+    lda KindTable + 10,x
+    and #F_BOMB
+    beq @next
+    lda KindTable + 4,x
+    lsr a
+    clc
+    adc OBJ_BASE + O_X,y        ; the target's middle across
+    sec
+    sbc u0
+    bpl @right
+    eor #$FFFF
+    inc a
+@right:
+    cmp #BLAST_REACH
+    bcs @next
+    phy
+    jsr Target_Hit
+    ply
+@next:
+    tya
+    clc
+    adc #OBJ_SIZE
+    tay
+    cpy #OBJ_COUNT * OBJ_SIZE
+    bcc @each
     rts
 
-; A blast sits on the ground, so it goes back with the ground; it runs through its eight pictures and is gone.
+; The blast sits on the ground, so it goes back with the ground; it runs through its eight pictures and is gone.
 Boom_Update:
     a16
     i16
     lda v_pace
-    xba
-    and #$00FF
     eor #$FFFF
     inc a
-    sta OBJ_BASE + O_VX,y       ; minus the ground's speed (in 256ths: the pace is in 65536ths)
+    sta OBJ_BASE + O_VX,y       ; minus the ground's speed
     jsr Obj_Move
     ldy v_cur
     lda OBJ_BASE + O_T,y
@@ -414,5 +568,108 @@ Boom_Update:
     txa
     clc
     adc #SPR_BOOM
+    sta OBJ_BASE + O_FR,y
+    rts
+
+; The object at Y has been hit: one hit point off; at none it is destroyed, scores, and leaves a boom.
+Target_Hit:
+    a16
+    i16
+    lda OBJ_BASE + O_HP,y
+    dec a
+    sta OBJ_BASE + O_HP,y
+    beq @dead
+    lda #SND_HIT                ; hurt, and still there
+    jmp Sound_Start
+@dead:
+    lda OBJ_BASE + O_TYPE,y
+    sta u6
+    asl a
+    asl a
+    asl a
+    asl a
+    tax
+    lda KindTable + 8,x         ; its points
+    sta u7
+    lda KindTable + 4,x
+    sta u4                      ; its size
+    lda KindTable + 6,x
+    sta u5
+    lda OBJ_BASE + O_X,y
+    sta u2
+    lda OBJ_BASE + O_Y,y
+    sta u3
+    jsr Obj_Free
+    lda #T_BOOM
+    jsr Obj_New
+    bcs @no_boom
+    lda u4
+    lsr a
+    clc
+    adc u2
+    sec
+    sbc #SPR_BOOM_W / 2
+    sta OBJ_BASE + O_X,y        ; a blast on its middle
+    lda u5
+    lsr a
+    clc
+    adc u3
+    sec
+    sbc #SPR_BOOM_H / 2
+    sta OBJ_BASE + O_Y,y
+    lda #SPR_BOOM
+    sta OBJ_BASE + O_FR,y
+@no_boom:
+    lda u6
+    cmp #T_BLIMP
+    bne @no_float
+    lda #T_SCORE                ; a blimp's points float up from the middle of where it was
+    jsr Obj_New
+    bcs @no_float
+    lda u4
+    sec
+    sbc #SPR_POINTS_W
+    lsr a
+    clc
+    adc u2
+    sta OBJ_BASE + O_X,y
+    lda u5
+    sec
+    sbc #SPR_POINTS_H
+    lsr a
+    clc
+    adc u3
+    sta OBJ_BASE + O_Y,y
+    lda #-$0040
+    sta OBJ_BASE + O_VY,y       ; up a line every four frames
+    lda #SPR_POINTS
+    sta OBJ_BASE + O_FR,y
+@no_float:
+    lda u7
+    beq @no_points
+    jsr Score_Add
+@no_points:
+    lda #SND_BOOM
+    jmp Sound_Start
+
+; The points that show where a blimp died: they drift up and flash (eight frames shown, eight hidden) for SCORE_FRAMES.
+Score_Update:
+    a16
+    i16
+    jsr Obj_Move
+    ldy v_cur
+    lda OBJ_BASE + O_T,y
+    inc a
+    sta OBJ_BASE + O_T,y
+    cmp #SCORE_FRAMES
+    bcc @show
+    jmp Obj_Free
+@show:
+    lsr a
+    lsr a
+    lsr a
+    and #1                      ; 0 shown, 1 hidden
+    clc
+    adc #SPR_POINTS
     sta OBJ_BASE + O_FR,y
     rts

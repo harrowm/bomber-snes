@@ -39,6 +39,15 @@ pub struct Rom {
 }
 
 impl Rom {
+    /// The nearest label at or before an address, with how far past it: for messages about where the program was.
+    pub fn label_before(&self, addr: u32) -> String {
+        self.symbols
+            .iter()
+            .filter(|(_, a)| **a <= addr && **a >> 16 == addr >> 16)
+            .max_by_key(|(_, a)| **a)
+            .map_or("?".into(), |(n, a)| format!("{n}+{}", addr - a))
+    }
+
     /// The address of a label (24 bits: bank and offset), e.g. `Reset` or `Main_Loop@wait`.
     pub fn sym(&self, name: &str) -> u32 {
         *self

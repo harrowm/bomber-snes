@@ -233,3 +233,9 @@ include "../../src/snes/vram.s"
 include "../../src/snes/rng.s"
 include "../../src/snes/ground.s"
 include "../../src/snes/assets/ground.inc"
+
+; (the game's two hooks, which the ground calls and these tests do not want)
+Shelf_Made:
+    rts
+Column_Made:
+    rts

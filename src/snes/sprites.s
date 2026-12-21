@@ -58,6 +58,7 @@ Sprite_Put:
     tax
     lda.l SPR_BANK,x            ; how many pieces
     sta t2
+    beq @blank                  ; (a blank frame: the flash of the points is off)
     inx
     inx
 @piece:
@@ -82,6 +83,7 @@ Sprite_Put:
     inx
     dec t2
     bne @piece
+@blank:
     rts
 
 ; One piece (t3 = x, t4 = y, t5 = tile): into the table if any of it is on the screen and there is room.
