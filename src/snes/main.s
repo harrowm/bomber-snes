@@ -39,6 +39,7 @@ Reset:
     sta v_seed                  ; (a seed of 0 would stay 0: the generator needs any other)
     jsr Video_Init
     jsr Ground_Init
+    jsr Game_Init
     text 13,12,0,TxtTitle
     lda #$0F
     sta v_bright
@@ -50,15 +51,19 @@ Reset:
     sta v_fade
 
 Main_Loop:
-    lda v_frame
-    sta t0
 @wait:
+    lda #1
+    sta v_idle
     wai
+    stz v_idle
     lda v_frame
-    cmp t0
-    beq @wait
+    cmp v_done
+    beq @wait                   ; (woken by something else)
+    sta v_done                  ; this frame's work is begun: if it runs into the next frame, that frame is counted late
     jsr Pad_Read
     jsr Ground_Scroll
+    jsr Objs_Update
+    jsr Objs_Draw
     bra Main_Loop
 
 ; ---- the vertical-blank interrupt --------------------------------------------------------------------------
@@ -69,6 +74,10 @@ Nmi:
     phy
     lda RDNMI                   ; acknowledge (and RDNMI's neighbour, TIMEUP, which nothing uses)
     inc v_frame
+    lda v_idle
+    bne @in_time
+    inc v_late                  ; the main loop is still at work: it took more than a frame
+@in_time:
     jsr Vblank_Send
     ply
     plx
@@ -99,6 +108,8 @@ ZeroWord:
 include "rng.s"
 include "video.s"
 include "ground.s"
+include "sprites.s"
+include "objects.s"
 
 TxtTitle:
     byte "BOMBER", 0

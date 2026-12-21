@@ -38,6 +38,19 @@ impl Harness {
         for _ in 0..n {
             self.c.run_frame();
         }
+        self.settle();
+    }
+
+    /// Run on until the program's main loop is waiting for the next frame (`v_idle`): a frame's work begins in the vertical blank
+    /// and can run on into the picture, and the program's variables are only consistent between two frames' work.
+    pub fn settle(&mut self) {
+        for _ in 0..400_000 {
+            if self.var("v_idle") == 1 {
+                return;
+            }
+            self.c.step();
+        }
+        panic!("the main loop did not come back to its wait");
     }
 
     /// A byte of work RAM by its address in bank 0 (the first 8 KiB) or its offset in the 128 KiB.

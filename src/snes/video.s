@@ -209,6 +209,8 @@ Vblank_Send:
     jsr Ground_Send
 @nocol:
     dma_run 0,DMA_2WR | (BG1HOFS & $FF) << 8,v_hofs,2
+    stz OAMADDL                 ; OAMADDL + OAMADDH: from the first sprite
+    dma_run 0,DMA_1REG | (OAMDATA & $FF) << 8,OAM_SHADOW,544
     lda v_dirty
     and #DIRTY_TEXT
     beq @hud

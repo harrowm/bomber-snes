@@ -163,10 +163,13 @@ fn the_screen_fades_out_and_in_a_step_a_frame() {
 }
 
 #[test]
-fn no_sprite_is_on_the_screen_before_the_game_puts_one_there() {
+fn only_the_ships_pieces_are_on_the_screen_at_the_start_and_every_other_sprite_is_below_it() {
     let h = boot();
     let oam = &h.c.snes.ppu.oam.bytes;
-    for i in 0..128 {
+    for i in 0..3 {
+        assert_ne!(oam[i * 4 + 1], 0xF0, "the ship's piece {i}");
+    }
+    for i in 3..128 {
         assert_eq!(oam[i * 4 + 1], 0xF0, "sprite {i} is below the screen");
     }
 }
