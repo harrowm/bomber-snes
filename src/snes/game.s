@@ -204,7 +204,9 @@ Tick_Play:
     stz v_stimer
     lda v_demo
     beq @mortal
-    fade_to Title_Enter         ; the pilot has crashed: back to the title
+    lda v_lives
+    bne @mortal                 ; (the demonstration has three ships, and goes on while it has one)
+    fade_to Title_Enter         ; the pilot has crashed for the last time: back to the title
 @mortal:
     lda #SND_DEATH
     jmp Sound_Start
@@ -214,6 +216,15 @@ Tick_Dying:
     i16
     jsr Ground_Scroll
     jsr Objs_Update
+    lda v_demo
+    beq @mortal_time
+    inc v_demot                 ; (the demonstration's half minute runs on while the ship is wrecked)
+    lda v_demot
+    cmp #DEMO_FRAMES
+    bcc @mortal_time
+    fade_to Title_Enter
+    rts
+@mortal_time:
     inc v_stimer
     lda v_stimer
     cmp #DYING_FRAMES

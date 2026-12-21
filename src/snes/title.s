@@ -12,6 +12,8 @@ SLIDE_SPEED = 6                 ; pixels a frame
 SLIDE_STAGGER = 8               ; frames between the lines starting
 DEMO_AFTER = 2250               ; the whole round of pages (37.5 s), then the demonstration
 DEMO_FRAMES = 1800              ; and it lasts 30 seconds at most
+DEMO_HIGH = 56                  ; the demonstration's pilot keeps the ship in a band of the sky, with room to dodge up and down
+DEMO_LOW = 80
 TITLE_PACE = 96                 ; the mountains of the title go by at 0.4 of the game's pace
 NAME_REPEAT = 15                ; frames before up and down repeat
 PAGE_ROW = 8                    ; the first row of text below the logo
@@ -560,8 +562,8 @@ Demo_Start:
     jsr Game_New
     lda #1
     sta v_demo
-    lda #1
-    sta v_lives
+    lda #3
+    sta v_lives                 ; three ships: it is a show, and the first is lost to the odd flak burst
     stz v_demot
     stz v_pdir
     stz v_ptime
@@ -591,23 +593,7 @@ Demo_Pilot:
     sec
     rts
 @fly:
-    dec v_ptime
-    bpl @held
-    jsr Rand
-    lda v_seed
-    and #$0003
-    asl a
-    tax
-    lda @courses,x
-    sta v_pdir
-    jsr Rand
-    lda v_seed
-    and #$003F
-    clc
-    adc #30
-    sta v_ptime                 ; 30 to 93 frames
-@held:
-    ; the highest ground in the next 64 pixels ahead of the ship's nose
+    ; the highest ground in the next 96 pixels ahead of the ship's nose
     lda #$FFFF
     sta u6                      ; (the lowest line number so far: 0 is the top)
     lda #0
@@ -629,39 +615,64 @@ Demo_Pilot:
     sta u7
     cmp #96
     bcc @look
-    lda SHIP_Y
+    ; every second or two a new height to fly to, somewhere in the middle of the sky where there is room to dodge, and then
+    ; the ship holds it (one change of direction at most each time, and none while it is there)
+    dec v_ptime
+    bpl @have_target
+    jsr Rand
+    lda v_seed
+    and #$001F
     clc
-    adc #SPR_SHIP_H
-    sta u7                      ; the ship's bottom
+    adc #DEMO_HIGH
+    sta v_ptgt
+    jsr Rand
+    lda v_seed
+    and #$003F
+    clc
+    adc #70
+    sta v_ptime                 ; 70 to 133 frames
+@have_target:
+    jsr Demo_Hunt               ; an aircraft ahead: line the gun up with it
+    beq @no_prey
+    sta v_ptgt
+@no_prey:
     lda u6
     sec
-    sbc #30
-    cmp u7
-    bpl @clear_of_ground
-    lda #1
-    sta v_pdir                  ; too low for the hills ahead: up
-    lda #24
-    sta v_ptime
-    bra @steer
-@clear_of_ground:
+    sbc #48                     ; (the ship's top, 32 lines above the ground ahead at the lowest)
+    cmp v_ptgt
+    bpl @target_ok
+    sta v_ptgt                  ; over a hill: higher
+@target_ok:
     lda SHIP_Y
-    cmp #PLAY_TOP + 14
-    bcs @not_top
-    lda #-1
-    sta v_pdir                  ; too high: down
-    lda #24
-    sta v_ptime
-    bra @steer
-@not_top:
-    lda v_pdir
-    bpl @steer
-    lda u6
     sec
-    sbc #46
-    cmp u7
+    sbc v_ptgt
+    sta u7
+    stz v_pdir
+    cmp #3
+    bmi @not_below
+    lda #1
+    sta v_pdir                  ; below the height: up
+    bra @steer
+@not_below:
+    cmp #-2
     bpl @steer
-    stz v_pdir                  ; going down towards the ground: level off
+    lda #-1
+    sta v_pdir                  ; above it: down
 @steer:
+    lda v_dodge
+    beq @look_out
+    dec v_dodge
+    lda v_ddir
+    sta v_pdir                  ; a dodge, once begun, is flown for a few frames (no thrashing up and down)
+    bra @no_threat
+@look_out:
+    jsr Demo_Dodge              ; anything that would hit the ship: out of its way, over what the course was
+    beq @no_threat
+    sta v_pdir
+    sta v_ddir
+    lda #8
+    sta v_dodge
+@no_threat:
     jsr Demo_Scan               ; the buttons for what is ahead: the gun for aircraft in line, a bomb for ground targets near
     ldx v_pdir
     beq @set
@@ -676,6 +687,142 @@ Demo_Pilot:
     rts
 @courses:
     word 0, 0, 1, -1
+
+; Is anything that kills the ship on its way into it? A = 0 if not, else 1 (go up) or -1 (go down): away from the middle of the
+; nearest such thing, the other way if that is the ceiling or the ground (u6 = the highest ground line ahead, u7 = the ship's
+; bottom, from the pilot).
+Demo_Dodge:
+    a16
+    i16
+    lda #$7FFF
+    sta u0                      ; how far ahead the nearest threat is
+    stz u1                      ; and which way to go for it
+    ldy #OBJ_SIZE
+@obj:
+    lda OBJ_BASE + O_TYPE,y
+    beq @next
+    asl a
+    asl a
+    asl a
+    asl a
+    tax
+    lda KindTable + 10,x
+    and #F_HURT
+    beq @next
+    ; across: from just behind the ship's tail to 70 pixels past its nose
+    lda OBJ_BASE + O_X,y
+    sec
+    sbc SHIP_X
+    sta u2
+    cmp #70 + SPR_SHIP_W
+    bpl @next
+    clc
+    adc KindTable + 4,x         ; its right edge, relative to the ship
+    cmp #-4
+    bmi @next
+    ; down: its top against the ship's bottom (and 24 lines of room: the aircraft weave), its bottom against the ship's top
+    lda OBJ_BASE + O_Y,y
+    sec
+    sbc SHIP_Y
+    cmp #SPR_SHIP_H + 24
+    bpl @next
+    clc
+    adc KindTable + 6,x
+    cmp #-24
+    bmi @next
+    lda u2
+    cmp u0
+    bpl @next                   ; (there is a nearer one)
+    sta u0
+    ; which side of the ship's middle is its middle?
+    lda KindTable + 6,x
+    lsr a
+    clc
+    adc OBJ_BASE + O_Y,y
+    sec
+    sbc SHIP_Y
+    sec
+    sbc #SPR_SHIP_H / 2
+    bmi @above                  ; it is above the ship's middle: down
+    lda SHIP_Y                  ; below: up, unless the ship is at the ceiling
+    cmp #PLAY_TOP + 14
+    bcc @go_down
+@go_up:
+    lda #1
+    sta u1
+    bra @next
+@above:
+    lda u7
+    clc
+    adc #14
+    cmp u6
+    bpl @go_up                  ; no room to go down
+@go_down:
+    lda #-1
+    sta u1
+@next:
+    tya
+    clc
+    adc #OBJ_SIZE
+    tay
+    cpy #OBJ_COUNT * OBJ_SIZE
+    bcs @done
+    jmp @obj
+@done:
+    lda u1
+    rts
+
+; The nearest aircraft (anything a bullet kills that is not on the ground) 40 to 220 pixels ahead: A = the line for the ship's top that
+; puts the gun in line with it, or 0 if there is none.
+Demo_Hunt:
+    a16
+    i16
+    lda #$7FFF
+    sta u0
+    stz u1
+    ldy #OBJ_SIZE
+@obj:
+    lda OBJ_BASE + O_TYPE,y
+    beq @next
+    asl a
+    asl a
+    asl a
+    asl a
+    tax
+    lda KindTable + 10,x
+    and #F_BULLET | F_GROUND
+    cmp #F_BULLET
+    bne @next                   ; (a bullet kills it and it flies)
+    lda OBJ_BASE + O_X,y
+    sec
+    sbc SHIP_X
+    cmp #40
+    bmi @next
+    cmp #220
+    bpl @next
+    cmp u0
+    bpl @next
+    sta u0
+    lda KindTable + 6,x
+    lsr a
+    clc
+    adc OBJ_BASE + O_Y,y
+    sec
+    sbc #SPR_SHIP_H / 2
+    cmp #DEMO_HIGH - 12
+    bpl @fine
+    lda #DEMO_HIGH - 12
+@fine:
+    sta u1
+@next:
+    tya
+    clc
+    adc #OBJ_SIZE
+    tay
+    cpy #OBJ_COUNT * OBJ_SIZE
+    bcc @obj
+    lda u1
+    rts
 
 ; What the pilot of the demonstration has in front of it: A = PAD_B if anything a bullet can kill is ahead and in line with the
 ; gun (within the height of the target and a little over), PAD_A if a ground target is a bomb's flight ahead.

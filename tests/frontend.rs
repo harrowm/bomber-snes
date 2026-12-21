@@ -385,7 +385,7 @@ fn demo() -> Harness {
 fn after_a_round_of_pages_the_demonstration_begins_and_plays_by_itself() {
     let mut h = demo();
     h.shot("build/demo.png");
-    assert_eq!(h.var("v_lives"), 1);
+    assert_eq!(h.var("v_lives"), 3);
     let (mut ys, mut scored) = (vec![], false);
     for _ in 0..600 {
         h.run_frames(1);
@@ -696,4 +696,29 @@ fn a_gun_on_the_ground_is_drawn_as_a_gun_before_it_has_fired_not_as_the_ship() {
         }
     }
     assert!(seen > 10, "guns came by on the title: {seen}");
+}
+
+#[test]
+fn the_demonstration_has_three_ships_and_lasts_a_good_while() {
+    // (the game is deterministic from a seed)
+    for seed in [0x1234u16, 0x1234 + 7919 * 2, 0x1234 + 7919 * 5] {
+        let mut h = demo();
+        h.set_var("v_seed", seed);
+        let mut frames = 0;
+        let mut lost = 0;
+        let mut was = h.var("v_lives");
+        while h.var("v_demo") == 1 && frames < 1500 {
+            h.run_frames(1);
+            frames += 1;
+            if h.var("v_lives") < was {
+                lost += 1;
+                was = h.var("v_lives");
+            }
+        }
+        assert!(
+            frames >= 1200,
+            "seed {seed:04x}: the demonstration ended after {} s ({lost} ships lost)",
+            frames / 60
+        );
+    }
 }
