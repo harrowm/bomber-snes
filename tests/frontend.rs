@@ -629,3 +629,71 @@ fn the_air_page_icons_stay_clear_of_the_hills_for_the_whole_page() {
     }
     assert!(top > 148, "the hills reach line {top}, into the icons");
 }
+
+fn put(h: &mut Harness, slot: u32, kind: u16, x: i16, y: i16, vx: i16) {
+    let b = OBJ + slot * 24;
+    for w in 0..12 {
+        h.set_word(b + w * 2, 0);
+    }
+    h.set_word(b, kind);
+    h.set_word(b + 2, x as u16);
+    h.set_word(b + 6, y as u16);
+    h.set_word(b + 10, vx as u16);
+    h.set_word(b + 18, 5);
+}
+
+#[test]
+fn the_demonstration_fires_only_when_something_is_in_line_ahead() {
+    let mut h = demo();
+    h.set_var("v_quiet", 3); // no new enemies, so the sky is empty once what is there has gone
+    for slot in 1..40 {
+        h.set_word(OBJ + slot * 24, 0);
+    }
+    let mut fired = 0;
+    for _ in 0..200 {
+        h.run_frames(1);
+        fired += u32::from(h.var("v_pad") & 0x8000 != 0);
+    }
+    assert_eq!(
+        fired, 0,
+        "an empty sky: the gun is not held down ({fired} frames)"
+    );
+    // a blimp right in line with the gun, still ahead of the ship
+    let y = h.word(OBJ + 6) as i16;
+    put(&mut h, 20, 10, 200, y - 4, 0);
+    h.run_frames(1);
+    assert!(
+        h.var("v_pad") & 0x8000 != 0,
+        "the gun fires at the blimp in line"
+    );
+    // one far above the ship's line: no
+    put(&mut h, 20, 10, 200, y - 80, 0);
+    h.run_frames(1);
+    assert!(h.var("v_pad") & 0x8000 == 0, "not at one well off the line");
+    // one behind the ship: no
+    let x = h.word(OBJ + 2) as i16;
+    put(&mut h, 20, 10, x - 30, y, 0);
+    h.run_frames(1);
+    assert!(h.var("v_pad") & 0x8000 == 0, "not at one it has passed");
+}
+
+#[test]
+fn a_gun_on_the_ground_is_drawn_as_a_gun_before_it_has_fired_not_as_the_ship() {
+    let mut h = Harness::boot();
+    let mut seen = 0;
+    for _ in 0..1200 {
+        h.run_frames(5);
+        for slot in 0..40 {
+            let b = OBJ + slot * 24;
+            if h.word(b) == 9 {
+                let fr = h.word(b + 14);
+                assert!((20..25).contains(&fr), "the gun's picture is {fr}");
+                seen += 1;
+            }
+        }
+        if seen > 10 {
+            break;
+        }
+    }
+    assert!(seen > 10, "guns came by on the title: {seen}");
+}

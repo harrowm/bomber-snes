@@ -662,30 +662,91 @@ Demo_Pilot:
     bpl @steer
     stz v_pdir                  ; going down towards the ground: level off
 @steer:
-    lda #PAD_B                  ; the gun is held down
+    jsr Demo_Scan               ; the buttons for what is ahead: the gun for aircraft in line, a bomb for ground targets near
     ldx v_pdir
-    beq @bomb
+    beq @set
     bmi @down
     ora #PAD_UP
-    bra @bomb
+    bra @set
 @down:
     ora #PAD_DOWN
-@bomb:
-    sta u7
-    lda v_demot
-    and #$003F
-    cmp #4
-    bcs @set
-    lda u7
-    ora #PAD_A                  ; a bomb at the start of every second
-    sta u7
 @set:
-    lda u7
     sta v_pad
     clc
     rts
 @courses:
     word 0, 0, 1, -1
+
+; What the pilot of the demonstration has in front of it: A = PAD_B if anything a bullet can kill is ahead and in line with the
+; gun (within the height of the target and a little over), PAD_A if a ground target is a bomb's flight ahead.
+Demo_Scan:
+    a16
+    i16
+    stz u5
+    ldy #OBJ_SIZE               ; (object 0 is the ship)
+@obj:
+    lda OBJ_BASE + O_TYPE,y
+    beq @next
+    asl a
+    asl a
+    asl a
+    asl a
+    tax
+    lda OBJ_BASE + O_X,y
+    sec
+    sbc SHIP_X
+    cmp #16
+    bmi @next                   ; level with the ship or behind it
+    cmp #210
+    bpl @next                   ; not yet in range
+    sta u6                      ; how far ahead
+    lda KindTable + 10,x
+    sta u4                      ; its flags
+    and #F_GROUND
+    beq @air
+    lda u6
+    cmp #28
+    bmi @air
+    cmp #100
+    bpl @air
+    lda u5
+    ora #PAD_A                  ; a bomb: it falls as it flies, so on what is 28 to 100 pixels on
+    sta u5
+@air:
+    lda u4
+    and #F_BULLET
+    beq @next
+    lda KindTable + 6,x
+    lsr a
+    sta u3                      ; half its height
+    clc
+    adc OBJ_BASE + O_Y,y        ; its centre line
+    sec
+    sbc SHIP_Y
+    sec
+    sbc #SPR_SHIP_H / 2         ; above (negative) or below the ship's centre line
+    bpl @abs
+    eor #$FFFF
+    inc a
+@abs:
+    sta u2
+    lda u3
+    clc
+    adc #6
+    cmp u2
+    bmi @next                   ; the shot would pass over or under it
+    lda u5
+    ora #PAD_B
+    sta u5
+@next:
+    tya
+    clc
+    adc #OBJ_SIZE
+    tay
+    cpy #OBJ_COUNT * OBJ_SIZE
+    bcc @obj
+    lda u5
+    rts
 
 ; ---- the pause ---------------------------------------------------------------------------------------------------------------------
 Pause_Toggle:

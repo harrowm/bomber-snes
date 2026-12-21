@@ -107,6 +107,8 @@ Obj_New:
     tax
     lda KindTable + 12,x
     sta OBJ_BASE + O_HP,y
+    lda KindTable,x
+    sta OBJ_BASE + O_FR,y       ; the kind's first picture (the guns, which do not animate, are drawn at once: not as frame 0, the ship)
     clc
     rts
 
