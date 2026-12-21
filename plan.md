@@ -231,3 +231,11 @@ voices: lead, harmony, bass, arpeggio, drums, and three for effects. The DSP's e
 up and quickens the tempo; SELECT mutes. Commands are two port writes (parameter, then the command with bit 7 flipped). 17 tests in
 `tests/sound.rs` measure the emulator's DSP: voices sounding, pitches, peaks, nothing left hanging, mute, the jingle's return. Boot is
 now half a second (the upload is a handshake a byte). Issue filed: as65c816 #46 (`!label` in SPC700 mode assembles as `$0000`).
+
+### Phase 8 (done)
+README with screenshots (`make screenshots`), `docs/architecture.md`, `assert cycles_max(...)` budgets on the pure routines (random,
+score, table). Not done, on purpose: parallax (BG2 is the logo's), screen shake and mosaic fades (the 16-bit rule makes the paired
+registers awkward), the FPS counter build flag.
+
+### Phase 9: release candidate
+Waiting for the owner's review: nothing has been pushed, tagged or released.
