@@ -37,6 +37,7 @@ Reset:
     tcd
     lda #$A5C3
     sta v_seed                  ; (a seed of 0 would stay 0: the generator needs any other)
+    jsr Spc_Boot
     jsr Video_Init
     jsr Ground_Init
     jsr Hs_Init
@@ -118,6 +119,7 @@ include "hiscore.s"
 include "levels.s"
 include "score.s"
 include "sound.s"
+include "spcboot.s"
 
 TxtTitle:
     byte "BOMBER", 0
@@ -132,6 +134,11 @@ include "assets/logo.inc"
 
     org $028000                 ; the sprites have a bank to themselves: their sheet is 14 KiB
 include "assets/sprites.inc"
+
+    org $038000                 ; and the sound driver, with its waves, tunes and effects, a bank
+SpcImage:
+    incbin "../../dist/spc.bin"
+SpcImageEnd:
 
 ; ---- the vectors ----------------------------------------------------------------------------------------------
     org $FFE0

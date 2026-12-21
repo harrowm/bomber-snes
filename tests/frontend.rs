@@ -327,7 +327,7 @@ fn the_scores_page_shows_the_table_with_its_digits() {
 #[test]
 fn start_fades_the_title_out_and_a_new_game_fades_in() {
     let mut h = Harness::boot();
-    h.run_frames(30);
+    h.run_frames(60);
     h.press(START);
     h.run_frames(1);
     h.press(0);

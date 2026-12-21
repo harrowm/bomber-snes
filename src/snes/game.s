@@ -116,6 +116,12 @@ Ship_Reset:
 Game_Tick:
     a16
     i16
+    lda v_padnew
+    and #PAD_SELECT
+    beq @sound_kept
+    lda #SND_MUTE
+    jsr Sound_Start             ; SELECT: sound off and on
+@sound_kept:
     lda v_state
     cmp #ST_PLAY
     beq @pausable

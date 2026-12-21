@@ -6,7 +6,7 @@ SRC := $(wildcard src/snes/*.s) $(wildcard src/snes/*/*.s) $(wildcard src/snes/a
 check: fmt clippy unit test
 fmt:
 	cargo fmt --check
-	$(ASM) fmt --dotless --check $(wildcard src/snes/*.s) $(wildcard src/snes/*/*.s) $(wildcard src/snes/assets/*.inc) tests/fixtures/*.s
+	$(ASM) fmt --dotless --check $(wildcard src/snes/*.s) $(wildcard src/snes/*/*.s) $(wildcard src/snes/assets/*.inc) src/spc/driver.s tests/fixtures/*.s
 clippy:
 	cargo clippy --all-targets -- -D warnings
 unit:
@@ -14,7 +14,11 @@ unit:
 test:
 	cargo test
 
-dist/bomber.sfc: $(SRC)
+dist/spc.bin: src/spc/driver.s $(wildcard src/spc/data/*.inc)
+	mkdir -p dist
+	$(ASM) build src/spc/driver.s --no-project --format bin --symbols dist/spc.sym -o $@
+
+dist/bomber.sfc: $(SRC) dist/spc.bin
 	mkdir -p dist
 	$(ASM) build src/snes/main.s --no-project --format snes --map lorom --title "BOMBER" --chipset ram-battery --ram-kib 2 --symbols dist/bomber.sym -o $@
 rom: dist/bomber.sfc

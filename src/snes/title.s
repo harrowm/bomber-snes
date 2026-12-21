@@ -29,6 +29,8 @@ Title_Enter:
     jsr Level_Set
     lda #TITLE_PACE
     sta v_pace
+    lda #SND_TITLE
+    jsr Sound_Start
     stz v_alive                 ; no ship: nothing on the ground takes aim
     stz v_demo
     stz v_pause

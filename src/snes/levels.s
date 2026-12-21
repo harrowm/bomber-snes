@@ -73,4 +73,6 @@ Level_Set:
     jsr Level_Row
     lda LevelTable + Level::pace,x
     sta v_pace
-    rts
+    ldx v_level
+    lda #SND_LEVEL
+    jmp Sound_Cmd               ; (the driver moves the key up and quickens the tune)

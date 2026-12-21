@@ -27,7 +27,7 @@ fn the_header_is_a_valid_lorom_header() {
 #[test]
 fn it_boots_to_the_backdrop_colour_and_counts_frames() {
     let mut h = Harness::boot();
-    h.run_frames(14); // (clearing 128 KiB of work RAM and 64 KiB of video RAM by DMA takes about three frames, and making the first screen of ground three more)
+    h.run_frames(60); // (the sound driver goes into the audio chip first, about thirty frames; clearing memory by DMA takes three more, and the first screen of ground three)
     assert!(
         h.var("v_frame") >= 5,
         "frames counted: {}",
@@ -47,7 +47,7 @@ fn it_boots_to_the_backdrop_colour_and_counts_frames() {
 #[test]
 fn work_ram_is_cleared_and_the_pad_is_read() {
     let mut h = Harness::boot();
-    h.run_frames(14);
+    h.run_frames(60);
     assert_eq!(h.var("v_state"), 0, "the program starts at the title");
     assert_eq!(h.var("v_pad"), 0);
     h.press(0x8100); // B and Right

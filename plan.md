@@ -220,3 +220,14 @@ the left half used, and an HDMA channel (channel 3) gives each of the 28 rows of
 work RAM; a page is written once. `tests/frontend.rs` (17 tests), `hiscore_tests.s` (10 unit tests). Found on the way: `jmp (table,x)` at
 the end of a routine can't be followed by the assembler's width tracking (`jsr (table,x)` and `rts` can), and macro arguments need
 parentheses where they are used in arithmetic.
+
+### Phase 7 (done)
+Sound: an SPC700 driver written in `as65c816` (`src/spc/driver.s`, `.arch spc700`, assembled on its own to `dist/spc.bin` and uploaded
+at boot through the audio chip's boot ROM, `spcboot.s`); samples (six waves and a noise loop, encoded to BRR), five-part scores (the
+GS game's tunes, retargeted: title march, game tune in four parts, start fanfare, extra-ship jingle that gives the tune back where it
+was, game over sting) and layered effects (gun, bomb, explosion, hit, ship, rocket, shell: 2-3 voices each, with pitch slides and
+volume ramps) come from `tools/gen_sound.py`; the pitch of every note is a formula in the assembler (`pow(2.0, (n-69)/12.0)`). Eight
+voices: lead, harmony, bass, arpeggio, drums, and three for effects. The DSP's echo is the room on harmony and arpeggio. Level moves the key
+up and quickens the tempo; SELECT mutes. Commands are two port writes (parameter, then the command with bit 7 flipped). 17 tests in
+`tests/sound.rs` measure the emulator's DSP: voices sounding, pitches, peaks, nothing left hanging, mute, the jingle's return. Boot is
+now half a second (the upload is a handshake a byte). Issue filed: as65c816 #46 (`!label` in SPC700 mode assembles as `$0000`).

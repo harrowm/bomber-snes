@@ -158,6 +158,7 @@ v_fadejob = $A0                 ; what to do when the screen has faded out
 v_nlines = $A2                  ; lines of text on the page (each slides in on its own)
 v_rank = $A4                    ; the place in the table (as a byte offset) a new score takes
 v_npos = $A6                    ; the initial being entered (0..2)
+v_sndseq = $AC                  ; $0000 or $0080: bit 7 of the next sound command, flipped each time
 v_hudfull = $AA                 ; 1 while the score line shows the level and the ships as well (in the game)
 v_nrep = $A8                    ; how long up or down has been held (it repeats)
 

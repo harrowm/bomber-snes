@@ -52,7 +52,7 @@ impl Harness {
     /// Run on until the program's main loop is waiting for the next frame (`v_idle`): a frame's work begins in the vertical blank
     /// and can run on into the picture, and the program's variables are only consistent between two frames' work.
     pub fn settle(&mut self) {
-        for _ in 0..400_000 {
+        for _ in 0..3_000_000 {
             if self.var("v_idle") == 1 {
                 return;
             }
@@ -98,6 +98,24 @@ impl Harness {
         self.c.snes.joypads.pads[0] = buttons;
     }
 
+    /// Send the sound driver a command as the program's sound routine does (the command with bit 7 flipped, the parameter in
+    /// port 2), without running anything.
+    pub fn sound(&mut self, id: u8, param: u8) {
+        let seq = !self.c.snes.apu.io.from_cpu[0] & 0x80;
+        self.c.snes.apu.cpu_write(2, param);
+        self.c.snes.apu.cpu_write(0, id | seq);
+    }
+
+    /// The samples the audio chip has made since the last call: (peak, root mean square) of the left channel.
+    pub fn audio(&mut self) -> (u16, f64) {
+        let s = std::mem::take(&mut self.c.snes.apu.io.samples);
+        let peak = s.iter().map(|&(l, _)| l.unsigned_abs()).max().unwrap_or(0);
+        let rms = (s.iter().map(|&(l, _)| f64::from(l).powi(2)).sum::<f64>()
+            / s.len().max(1) as f64)
+            .sqrt();
+        (peak, rms)
+    }
+
     /// The cartridge's battery RAM, as the program has left it.
     pub fn sram(&self) -> Vec<u8> {
         self.c.snes.cart.sram().to_vec()
@@ -112,7 +130,7 @@ impl Harness {
 
     /// Begin a game as a player does: START on the title, then the screen fades out and the game is made. (Leaves the pad free.)
     pub fn start_game(&mut self) {
-        self.run_frames(14);
+        self.run_frames(30); // (the sound driver's upload takes the first dozen frames)
         self.press(0x1000);
         for _ in 0..200 {
             self.run_frames(1);

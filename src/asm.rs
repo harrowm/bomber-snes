@@ -76,6 +76,7 @@ pub fn build_rom(defines: &[&str]) -> Result<Rom, String> {
 
 /// The same for any source file, e.g. a test fixture with its own `.org` lines.
 pub fn build_rom_from(source: &Path, defines: &[&str]) -> Result<Rom, String> {
+    build_spc()?;
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let stem = source.file_stem().and_then(|s| s.to_str()).unwrap_or("out");
@@ -138,4 +139,30 @@ pub fn variables() -> HashMap<String, u32> {
         }
     }
     out
+}
+
+/// Assemble the sound driver (`src/spc/driver.s`, for the SPC700) to `dist/spc.bin`, which the cartridge includes. Built to a
+/// private name and renamed, so that a test running beside this one never reads a half-written file.
+pub fn build_spc() -> Result<(), String> {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dist = root().join("dist");
+    std::fs::create_dir_all(&dist).map_err(|e| e.to_string())?;
+    let tmp = dist.join(format!("spc-{}-{n}.bin", std::process::id()));
+    let sym = dist.join(format!("spc-{}-{n}.sym", std::process::id()));
+    let result = Command::new(assembler())
+        .arg("build")
+        .arg(root().join("src/spc/driver.s"))
+        .args(["--no-project", "--format", "bin", "--symbols"])
+        .arg(&sym)
+        .arg("-o")
+        .arg(&tmp)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !result.status.success() {
+        return Err(String::from_utf8_lossy(&result.stderr).into_owned());
+    }
+    std::fs::rename(&tmp, dist.join("spc.bin")).map_err(|e| e.to_string())?;
+    std::fs::rename(&sym, dist.join("spc.sym")).map_err(|e| e.to_string())?;
+    Ok(())
 }
