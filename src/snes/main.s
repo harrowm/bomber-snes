@@ -103,6 +103,11 @@ TxtTitle:
 include "assets/sky.inc"
 include "assets/font.inc"
 include "assets/palette.inc"
+include "assets/ground.inc"
+include "assets/logo.inc"
+
+    org $028000                 ; the sprites have a bank to themselves: their sheet is 14 KiB
+include "assets/sprites.inc"
 
 ; ---- the vectors ----------------------------------------------------------------------------------------------
     org $FFE0

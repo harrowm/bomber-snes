@@ -141,12 +141,271 @@ def palette(out):
     open(os.path.join(out, "palette.inc"), "w").write("\n".join(o) + "\n")
 
 
+# ---- the sprites -----------------------------------------------------------------------------------------------------
+# Each frame is cut into 16 x 16 cells (a cell with nothing in it is left out), and where a 2 x 2 block of cells is all in use
+# the block is one 32 x 32 sprite. A frame is then a list of entries: (dx, dy, tile, large), the sprite's offset from the frame's
+# top left corner and the tile number of its top left tile in the sheet. The sheet is a grid of 8 x 8 tiles, 16 across (so that a
+# 16 x 16 sprite is the tiles n, n+1, n+16, n+17), 4 bits a pixel in planes: a row's planes 0 and 1, then 2 and 3, 16 bytes each.
+SHEET_TILES_ACROSS = 16
+SHEET_CELLS_ACROSS = 8          # 16 x 16 cells across the sheet
+LOGO_TEXT = "BOMBER"
+
+
+def logo():
+    """BOMBER in letters 4 dots a dot, yellow with a red shadow: one wide frame."""
+    scale, gap = 4, 1
+    width = len(LOGO_TEXT) * (5 + gap) * scale
+    height = 7 * scale + 3
+    grid = [['.'] * width for _ in range(height)]
+    for n, ch in enumerate(LOGO_TEXT):
+        for gy, row in enumerate(art.FONT[ch]):
+            for gx, bit in enumerate(row):
+                if bit == '1':
+                    for dy in range(scale):
+                        for dx in range(scale):
+                            x, y = (n * (5 + gap) + gx) * scale + dx, gy * scale + dy
+                            if grid[y + 3][x + 3] == '.':
+                                grid[y + 3][x + 3] = 'r'
+    for n, ch in enumerate(LOGO_TEXT):
+        for gy, row in enumerate(art.FONT[ch]):
+            for gx, bit in enumerate(row):
+                if bit == '1':
+                    for dy in range(scale):
+                        for dx in range(scale):
+                            x, y = (n * (5 + gap) + gx) * scale + dx, gy * scale + dy
+                            grid[y][x] = 'y' if (dy + dx) % 4 else 'o'
+    return [''.join(r) for r in grid]
+
+
+def pixels(rows):
+    return [[art.KEY[c] for c in r] for r in rows]
+
+
+def block(px, x0, y0, size):
+    """size x size pixels from (x0, y0), transparent beyond the picture's edge, as a tuple of rows."""
+    h, w = len(px), len(px[0])
+    return tuple(tuple(px[y][x] if y < h and x < w else 0 for x in range(x0, x0 + size)) for y in range(y0, y0 + size))
+
+
+def tile_bytes(rows8):
+    """An 8 x 8 tile of indices as 32 bytes of bit planes."""
+    out = []
+    for pair in (0, 2):
+        for row in rows8:
+            for plane in (pair, pair + 1):
+                out.append(sum(((row[x] >> plane) & 1) << (7 - x) for x in range(8)))
+    # the order is: planes 0, 1 of row 0..7, then planes 2, 3 of rows 0..7
+    return out
+
+
+def decompose(rows):
+    """The entries of a frame: a list of (dx, dy, size, pixels of the block)."""
+    px = pixels(rows)
+    h, w = len(px), len(px[0])
+    cw, ch = (w + 15) // 16, (h + 15) // 16
+    used = {(cx, cy): any(any(r) for r in block(px, cx * 16, cy * 16, 16)) for cx in range(cw) for cy in range(ch)}
+    taken, entries = set(), []
+    for cy in range(0, ch, 2):
+        for cx in range(0, cw, 2):
+            quad = [(cx + i, cy + j) for j in (0, 1) for i in (0, 1)]
+            if all(used.get(c) for c in quad):
+                taken.update(quad)
+                entries.append((cx * 16, cy * 16, 32, block(px, cx * 16, cy * 16, 32)))
+    for cy in range(ch):
+        for cx in range(cw):
+            if used[(cx, cy)] and (cx, cy) not in taken:
+                entries.append((cx * 16, cy * 16, 16, block(px, cx * 16, cy * 16, 16)))
+    return entries
+
+
+class Sheet:
+    """The sprite sheet being laid out: blocks are placed where a block of their size is free, and equal blocks are shared."""
+
+    def __init__(self):
+        self.cells = {}                  # (cx, cy) of 16 x 16 cells -> the content (a 16 x 16 block, or a marker for 32 x 32)
+        self.placed = {}                 # (size, pixels) -> (cx, cy)
+        self.tiles = {}                  # tile (col, row) -> 8 x 8 pixels
+
+    def place(self, size, blk):
+        key = (size, blk)
+        if key in self.placed:
+            return self.placed[key]
+        step = size // 16
+        cy = 0
+        while True:
+            for cx in range(0, SHEET_CELLS_ACROSS, step):
+                if all((cx + i, cy + j) not in self.cells for i in range(step) for j in range(step)):
+                    for i in range(step):
+                        for j in range(step):
+                            self.cells[(cx + i, cy + j)] = key
+                    for ty in range(size // 8):
+                        for tx in range(size // 8):
+                            self.tiles[(cx * 2 + tx, cy * 2 + ty)] = tuple(tuple(blk[ty * 8 + r][tx * 8:tx * 8 + 8]) for r in range(8))
+                    self.placed[key] = (cx, cy)
+                    return cx, cy
+            cy += step
+
+
+def entry_bounds(entries):
+    """For a frame: the most sprites and the most 8-pixel slivers on any one scan line."""
+    best_n = best_s = 0
+    for y in range(0, 256):
+        n = sum(1 for dx, dy, size, _ in entries if dy <= y < dy + size)
+        s = sum(size // 8 for dx, dy, size, _ in entries if dy <= y < dy + size)
+        best_n, best_s = max(best_n, n), max(best_s, s)
+    return best_n, best_s
+
+
+def sprites(out):
+    groups = art.ALL
+    sheet, frames, consts, budget = Sheet(), [], [], []
+    for name, group in groups:
+        consts.append((name, len(frames), len(group), len(group[0][0]), len(group[0])))
+        worst_n = worst_s = worst_e = 0
+        for rows in group:
+            entries = decompose(rows)
+            placed = []
+            for dx, dy, size, blk in sorted(entries, key=lambda e: (-e[2], e[1], e[0])):
+                cx, cy = sheet.place(size, blk)
+                row, col = cy * 2, cx * 2
+                tile = row * SHEET_TILES_ACROSS + col          # 0..511: bit 8 is the second name table
+                placed.append((dx, dy, tile, size == 32))
+            n, sl = entry_bounds(entries)
+            worst_n, worst_s, worst_e = max(worst_n, n), max(worst_s, sl), max(worst_e, len(entries))
+            frames.append((f"{name}_{len(frames)}", placed))
+        budget.append((name, worst_e, worst_n, worst_s))
+    rows_used = max(ty for (tx, ty) in sheet.tiles) + 1
+    o = ["; Generated by tools/gen_assets.py from tools/sprite_art.py. Do not edit.", "",
+         "; Each kind of sprite: where its frames start, how many there are, the size of the picture, and its budget: the most",
+         "; sprites it needs for a frame, the most on one scan line, and the most 8-pixel slivers on one scan line (the console",
+         "; draws 32 sprites and 34 slivers a line)."]
+    for (name, first, n, w, h), (_, e, ln, sl) in zip(consts, budget):
+        up = name.upper()
+        o += [f"SPR_{up} = {first}", f"SPR_{up}_FRAMES = {n}", f"SPR_{up}_W = {w}", f"SPR_{up}_H = {h}",
+              f"SPR_{up}_ENTRIES = {e}", f"SPR_{up}_LINE = {ln}", f"SPR_{up}_SLIVERS = {sl}"]
+    o += ["", f"SPR_COUNT = {len(frames)}", f"SHEET_TILE_ROWS = {rows_used}", f"SHEET_BYTES = {rows_used * SHEET_TILES_ACROSS * 32}", "",
+          "; A frame is its entry count, then each entry as three words: dx, dy (signed, from the frame's corner), and the tile number",
+          "; with bit 9 set for a 32 x 32 sprite. The second table of tiles is the tile number's bit 8.",
+          "SpriteFrames:"]
+    o += [f"    word Spr_{n} & $FFFF" for n, _ in frames]
+    o.append("")
+    for n, entries in frames:
+        o += [f"Spr_{n}:", f"    word {len(entries)}"]
+        for dx, dy, tile, large in entries:
+            o.append(f"    word {dx}, {dy}, {tile | (512 if large else 0)}")
+    o += ["", "; the sheet: tiles in rows of 16, only as many rows as are used", "SpriteSheet:"]
+    for ty in range(rows_used):
+        for tx in range(SHEET_TILES_ACROSS):
+            t = sheet.tiles.get((tx, ty), tuple((0,) * 8 for _ in range(8)))
+            o.append("    byte " + ", ".join(f"${b:02X}" for b in tile_bytes(t)))
+    # the sprites' palette: the game's 16 colours, 5 bits a channel
+    o += ["", "SpritePalette:"]
+    o.append("    word " + ", ".join(f"${bgr(tuple(c5(v) for v in ((c >> 8) & 15, (c >> 4) & 15, c & 15))) if i else 0:04X}"
+                                    for i, c in enumerate(art.PALETTE)))
+    open(os.path.join(out, "sprites.inc"), "w").write("\n".join(o) + "\n")
+    return frames, sheet, budget
+
+
+# ---- the ground ------------------------------------------------------------------------------------------------------
+# The ground's surface is a line from the height at the left edge of an 8-pixel column to the height at its right edge (both even,
+# in lines). A tile is cut from that line: for each of its 8 columns the surface is at some row of the tile (above it: sky,
+# at it: the grass edge, below it: ground). All the tiles that can come up are made, equal ones shared, and a table says which
+# tile is for the heights (a, b) of the line's ends measured from the top of the tile (clamped to the table's range).
+GROUND_LO, GROUND_HI = -16, 24          # the range of a and b, in lines, in steps of 2
+GROUND_N = (GROUND_HI - GROUND_LO) // 2 + 1
+SKY_TILE = tuple((0,) * 8 for _ in range(8))
+
+
+def ground_tile(a, b):
+    cols = []
+    for x in range(8):
+        y = a + (b - a) * (x + 0.5) / 8
+        cols.append(max(-1, min(8, int(y // 1))))        # the row of the edge: -1 all ground, 8 all sky
+    return tuple(tuple((0 if r < s else 2 if r == s else 1) if s >= 0 else 1 for x, s in enumerate(cols)) for r in range(8))
+
+
+def ground(out):
+    tiles = [SKY_TILE]
+    index = {SKY_TILE: 0}
+    table = []
+    for a in range(GROUND_LO, GROUND_HI + 1, 2):
+        for b in range(GROUND_LO, GROUND_HI + 1, 2):
+            t = ground_tile(a, b)
+            # the picture of a tile is by rows of 8 pixels, but the tile above holds columns: transpose into rows of pixels
+            rows = tuple(tuple(t[r][x] for x in range(8)) for r in range(8))
+            if rows not in index:
+                index[rows] = len(tiles)
+                tiles.append(rows)
+            table.append(index[rows])
+    o = ["; Generated by tools/gen_assets.py. Do not edit.", "",
+         "; The ground's tiles (4 bits a pixel; colour 0 sky, 1 ground, 2 its edge), shared between the heights that give the same tile.",
+         f"GROUND_TILES = {len(tiles)}", f"GROUND_LO = {GROUND_LO}", f"GROUND_HI = {GROUND_HI}", f"GROUND_N = {GROUND_N}", "",
+         "GroundTiles:"]
+    for t in tiles:
+        o.append("    byte " + ", ".join(f"${b:02X}" for b in tile_bytes(t)))
+    o += ["", "; the tile for a line from height a at the left to b at the right (from the tile's top, in lines): row (a - LO) / 2, column (b - LO) / 2",
+          "GroundIndex:"]
+    for i in range(0, len(table), GROUND_N):
+        o.append("    word " + ", ".join(str(v) for v in table[i:i + GROUND_N]))
+    # the ground's palette for each sky: colour 1 the ground, 2 its edge
+    o += ["", "; the ground's palette (16 colours of which 3 are used) for each sky, in the order of the skies", "GroundPalettes:"]
+    for name in SKIES:
+        g, e = GROUND[name]
+        cols = [0, bgr(tuple(c5(v) for v in g)), bgr(tuple(c5(v) for v in e))] + [0] * 13
+        o.append(f"    ; {name}")
+        o.append("    word " + ", ".join(f"${c:04X}" for c in cols))
+    open(os.path.join(out, "ground.inc"), "w").write("\n".join(o) + "\n")
+    return tiles, table
+
+
+GROUND = {
+    "day": ((0, 10, 0), (13, 15, 0)), "dawn": ((3, 9, 2), (12, 15, 5)), "arctic": ((11, 13, 14), (15, 15, 15)),
+    "storm": ((3, 6, 3), (9, 12, 6)), "dusk": ((8, 4, 0), (15, 12, 0)), "violet": ((5, 2, 6), (12, 7, 12)),
+    "night": ((0, 5, 0), (6, 10, 0)), "red": ((13, 0, 0), (15, 8, 0)),
+}
+
+
+def logo_tiles(out, base):
+    """The logo is a picture of tiles for a layer, not sprites: its tiles (equal ones shared) and its map, with tile numbers
+    from `base` on (after the ground's) and the game's palette 5."""
+    px = pixels(logo())
+    h, w = len(px), len(px[0])
+    tw, th = (w + 7) // 8, (h + 7) // 8
+    tiles, index, rows = [], {}, []
+    for ty in range(th):
+        row = []
+        for tx in range(tw):
+            t = block(px, tx * 8, ty * 8, 8)
+            if t not in index:
+                index[t] = len(tiles)
+                tiles.append(t)
+            row.append(base + index[t] | 5 << 10)
+        rows.append(row)
+    o = ["; Generated by tools/gen_assets.py. Do not edit.", "", f"LOGO_TILES = {len(tiles)}", f"LOGO_W = {tw}", f"LOGO_H = {th}", "",
+         "LogoTiles:"]
+    for t in tiles:
+        o.append("    byte " + ", ".join(f"${b:02X}" for b in tile_bytes(t)))
+    o += ["", "; the map, rows of LOGO_W words: tile number with palette 5", "LogoMap:"]
+    for row in rows:
+        o.append("    word " + ", ".join(f"${v:04X}" for v in row))
+    open(os.path.join(out, "logo.inc"), "w").write("\n".join(o) + "\n")
+    return tiles
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "src/snes/assets"
     os.makedirs(out, exist_ok=True)
     sky(out)
     font(out)
     palette(out)
+    _, _, budget = sprites(out)
+    tiles, _ = ground(out)
+    logo = logo_tiles(out, len(tiles))
+    print("logo tiles:", len(logo))
+    print("ground tiles:", len(tiles))
+    print("%-14s %8s %6s %8s" % ("sprite", "entries", "/line", "slivers"))
+    for name, e, ln, sl in budget:
+        print("%-14s %8d %6d %8d" % (name, e, ln, sl))
 
 
 if __name__ == "__main__":

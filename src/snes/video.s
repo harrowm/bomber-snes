@@ -43,6 +43,13 @@ Video_Init:
     ; the font, and the text's palettes (colour 1 up: colour 0 is the backdrop)
     vram_dma VRAM_FONT,Font,FONT_COUNT * 16
     cgram_dma 1,TextPalette + 2,62
+    ; the pictures: the sprites' sheet, the ground's tiles and the logo's after them, and their palettes
+    vram_dma VRAM_SPRITES,SpriteSheet,SHEET_BYTES
+    vram_dma VRAM_BG1_TILES,GroundTiles,GROUND_TILES * 32
+    vram_dma VRAM_BG1_TILES + GROUND_TILES * 16,LogoTiles,LOGO_TILES * 32
+    cgram_dma 128,SpritePalette,32  ; sprite palette 0
+    cgram_dma 80,SpritePalette,32  ; BG palette 5: the logo's colours are the game's
+    cgram_dma 64,GroundPalettes,32  ; BG palette 4: the ground (the first sky's)
     jsr Scroll_Init
     jsr Oam_Init
     jsr Sky_Init
