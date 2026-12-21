@@ -1,5 +1,5 @@
 # Gate: everything that must pass before a commit.
-.PHONY: check test unit fmt clippy rom run
+.PHONY: check test unit fmt clippy rom run screenshots
 ASM ?= $(shell command -v as65c816 2>/dev/null || echo $(HOME)/as65c816/target/release/as65c816)
 SRC := $(wildcard src/snes/*.s) $(wildcard src/snes/*/*.s) $(wildcard src/snes/assets/*.inc)
 
@@ -33,3 +33,6 @@ assets:
 	python3 tools/gen_assets.py src/snes/assets
 	$(ASM) fmt --dotless --force --write src/snes/assets/*.inc
 	rm -rf tools/__pycache__
+
+screenshots:
+	cargo test --test screens

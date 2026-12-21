@@ -141,3 +141,7 @@ include "../../src/snes/vars.s"
 
     org $9000
 include "../../src/snes/hiscore.s"
+
+; Ranking and inserting are small enough to do in the frame in which the game ends.
+assert cycles_max(Hs_Rank) <= 700, error, "ranking a score"
+assert cycles_max(Hs_Insert) <= 800, error, "making room in the table"

@@ -35,3 +35,6 @@ include "../../src/snes/vars.s"
 ; a routine that began at that very address would end the test on the call.
     org $9000
 include "../../src/snes/rng.s"
+
+; The random number is a few dozen cycles: the main loop may call it freely.
+assert cycles_max(Rand) <= 80, error, "the generator stays cheap"

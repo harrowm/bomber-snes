@@ -95,3 +95,7 @@ include "../../src/snes/sound.s"
 ; (the text routine of the video code, which the score line's labels use and these tests do not run)
 Text_String:
     rts
+
+; The score is added the moment a target dies, in the middle of the frame's work.
+assert cycles_max(Score_Add) <= 400, error, "adding points"
+assert cycles_max(Bin_To_Bcd) <= 400, error, "a number to decimal"
