@@ -685,9 +685,6 @@ Demo_Pilot:
     sta v_pad
     clc
     rts
-@courses:
-    word 0, 0, 1, -1
-
 ; Is anything that kills the ship on its way into it? A = 0 if not, else 1 (go up) or -1 (go down): away from the middle of the
 ; nearest such thing, the other way if that is the ceiling or the ground (u6 = the highest ground line ahead, u7 = the ship's
 ; bottom, from the pilot).
