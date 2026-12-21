@@ -35,7 +35,10 @@ Reset:
     plb                         ; the data bank is 0, where the registers and the direct page are
     lda #0
     tcd
+    lda #$A5C3
+    sta v_seed                  ; (a seed of 0 would stay 0: the generator needs any other)
     jsr Video_Init
+    jsr Ground_Init
     text 13,12,0,TxtTitle
     lda #$0F
     sta v_bright
@@ -55,6 +58,7 @@ Main_Loop:
     cmp t0
     beq @wait
     jsr Pad_Read
+    jsr Ground_Scroll
     bra Main_Loop
 
 ; ---- the vertical-blank interrupt --------------------------------------------------------------------------
@@ -94,6 +98,7 @@ ZeroWord:
 
 include "rng.s"
 include "video.s"
+include "ground.s"
 
 TxtTitle:
     byte "BOMBER", 0

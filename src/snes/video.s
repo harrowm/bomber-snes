@@ -21,8 +21,8 @@ Ppu_Init:
     stz WOBJSEL                 ; WOBJSEL + WH0
     stz WH1                     ; WH1 + WH2
     stz WH3                     ; WH3 + WBGLOG
-    lda #$1400
-    sta WOBJLOG                 ; WOBJLOG, and TM = the text (BG3, bit 2) and the sprites (bit 4) on the main screen
+    lda #$1500
+    sta WOBJLOG                 ; WOBJLOG, and TM = the ground (BG1), the text (BG3) and the sprites (bit 4) on the main screen
     stz TS                      ; TS + TMW: nothing on the sub screen
     stz TSW                     ; TSW + CGWSEL
     lda #$E000
@@ -202,7 +202,13 @@ Vblank_Send:
     a16
     i16
     jsr Fade_Step
+    jsr Ground_Palette
     jsr Sky_Update
+    lda v_colpend
+    beq @nocol
+    jsr Ground_Send
+@nocol:
+    dma_run 0,DMA_2WR | (BG1HOFS & $FF) << 8,v_hofs,2
     lda v_dirty
     and #DIRTY_TEXT
     beq @hud

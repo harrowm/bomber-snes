@@ -41,14 +41,24 @@ fn every_scan_line_has_its_own_sky_colour_from_the_table() {
         h.set_var("v_sky", i as u16);
         h.run_frames(3);
         assert_eq!(h.var("v_skyshown"), i as u16);
+        // (the ground, from line 120 down, is in front of the sky in places: a pixel there is the sky's or the ground's)
+        let ground: Vec<u32> = (1..3)
+            .map(|i| rgb15(h.c.snes.ppu.cgram.colours[64 + i]))
+            .collect();
         for y in 0..224 {
-            assert_eq!(h.pixel(2, y), sky_colour(&h, sky, y), "sky {sky}, line {y}");
+            for x in if y < 112 { vec![2] } else { (0..256).collect() } {
+                let p = h.pixel(x, y);
+                assert!(
+                    p == sky_colour(&h, sky, y) || (y >= 112 && ground.contains(&p)),
+                    "sky {sky}, line {y}, column {x}"
+                );
+            }
         }
         // and the sky is lighter towards the ground: the average of a band of lines rises from the top to the bottom
         let band = |from: usize| -> f64 {
-            (from..from + 28).map(|y| luma(h.pixel(2, y))).sum::<f64>() / 28.0
+            (from..from + 14).map(|y| luma(h.pixel(2, y))).sum::<f64>() / 14.0
         };
-        let bands: Vec<f64> = (0..8).map(|b| band(b * 28)).collect();
+        let bands: Vec<f64> = (0..8).map(|b| band(b * 14)).collect();
         for w in bands.windows(2) {
             assert!(w[1] >= w[0] - 0.5, "sky {sky} gets lighter: {bands:?}");
         }
