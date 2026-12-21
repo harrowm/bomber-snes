@@ -125,10 +125,10 @@ endmacro
     mov vbase,a
     mov y,#0
     mov a,#0
-    call WrVoice                ; volume left 0
+    call !WrVoice               ; volume left 0
     mov y,#1
     mov a,#0
-    call WrVoice                ; and right
+    call !WrVoice               ; and right
     inc x
     cmp x,#8
     bne @voices
@@ -144,12 +144,12 @@ endmacro
 
 ; ---- the main loop: commands, and a tick each time the timer has counted -----------------------------------------------------------------
 Loop:
-    call Poll
+    call !Poll
     mov a,T0OUT
     beq Loop
     mov ticks,a
 @tick:
-    call Tick
+    call !Tick
     dec ticks
     bne @tick
     bra Loop
@@ -168,9 +168,9 @@ WrVoice:
 ; A voice's volume, both sides, for the voice in vbase.
 VoiceVol:
     mov y,#0
-    call WrVoice
+    call !WrVoice
     mov y,#1
-    jmp WrVoice
+    jmp !WrVoice
 
 ; ---- commands -------------------------------------------------------------------------------------------------------------------------------
 ; 1-6, 9: effects. 7: the extra ship's jingle (it gives back the tune). 8: the start fanfare (then the game's tune). 10: the game over sting.
@@ -192,17 +192,17 @@ Poll:
     beq @start
     cmp a,#10
     beq @over
-    jmp Effect_Start
+    jmp !Effect_Start
 @extra:
-    call Save_Tune
+    call !Save_Tune
     mov a,#3
-    jmp Tune_Start
+    jmp !Tune_Start
 @start:
     mov a,#2
-    jmp Tune_Start
+    jmp !Tune_Start
 @over:
     mov a,#4
-    jmp Tune_Start
+    jmp !Tune_Start
 @music:
     cmp a,#$20
     beq @title
@@ -217,12 +217,12 @@ Poll:
     ret
 @title:
     mov a,#0
-    jmp Tune_Start
+    jmp !Tune_Start
 @game:
     mov a,#1
-    jmp Tune_Start
+    jmp !Tune_Start
 @stop:
-    jmp Music_Stop
+    jmp !Music_Stop
 @level:
     mov a,param
     mov level,a
@@ -234,7 +234,7 @@ Poll:
 @capped:
     asl a
     mov key,a                   ; the key: two semitones a step, six at the most
-    jmp Apply_Speed
+    jmp !Apply_Speed
 @mute:
     mov a,mute
     eor a,#1
@@ -250,13 +250,13 @@ Poll:
 
 ; ---- a tick ---------------------------------------------------------------------------------------------------------------------------------------
 Tick:
-    call Effects_Tick
-    call Kick_Tick
+    call !Effects_Tick
+    call !Kick_Tick
     dec stepcnt
     bne @flush
     mov a,speed
     mov stepcnt,a
-    call Music_Step
+    call !Music_Step
 @flush:
     mov DSPADDR,#KON            ; the voices to key on, once a tick: the register is written every tick so that it is seen
     mov DSPDATA,konmask
@@ -318,7 +318,7 @@ Tune_Start:
     mov y,#12
     mov a,(ptr)+y
     mov tnext,a
-    call Apply_Speed
+    call !Apply_Speed
     mov a,#1
     mov playing,a
     mov stepcnt,a
@@ -340,18 +340,18 @@ Setup_Voices:
     mov a,Instruments+y
     push y
     mov y,#4
-    call WrVoice                ; the wave
+    call !WrVoice               ; the wave
     pop y
     inc y
     mov a,Instruments+y
     push y
     mov y,#5
-    call WrVoice                ; ADSR 1
+    call !WrVoice               ; ADSR 1
     pop y
     inc y
     mov a,Instruments+y
     mov y,#6
-    call WrVoice                ; ADSR 2
+    call !WrVoice               ; ADSR 2
     inc x
     cmp x,#5
     bne @voice
@@ -369,7 +369,7 @@ Music_Stop:
     asl a
     mov vbase,a
     mov a,#0
-    call VoiceVol
+    call !VoiceVol
     inc x
     cmp x,#5
     bne @quiet
@@ -404,10 +404,10 @@ Restore_Tune:
     mov tspeed,a
     mov a,saved+17
     mov tnext,a
-    call Apply_Speed
+    call !Apply_Speed
     mov a,#1
     mov playing,a
-    jmp Setup_Voices
+    jmp !Setup_Voices
 
 ; The end of the tune (the first part has come to $FF, and they all end together): again, the next one, the one before, or silence.
 Tune_End:
@@ -418,17 +418,17 @@ Tune_End:
     beq @back
     cmp a,#255
     beq @silence
-    call Tune_Start             ; the next tune is the number in A
-    jmp Music_Step
+    call !Tune_Start            ; the next tune is the number in A
+    jmp !Music_Step
 @again:
     mov a,tune
-    call Tune_Start
-    jmp Music_Step
+    call !Tune_Start
+    jmp !Music_Step
 @back:
-    call Restore_Tune
-    jmp Music_Step
+    call !Restore_Tune
+    jmp !Music_Step
 @silence:
-    jmp Music_Stop
+    jmp !Music_Stop
 
 ; One step of the score: every part whose note has run out takes the next one.
 Music_Step:
@@ -449,7 +449,7 @@ Music_Step:
     mov a,(ptr)+y               ; the note
     cmp a,#$FF
     bne @event
-    jmp Tune_End
+    jmp !Tune_End
 @event:
     mov note,a
     inc y
@@ -462,7 +462,7 @@ Music_Step:
     mov a,ptr+1
     adc a,#0
     mov chPtrH+x,a
-    call Note_On
+    call !Note_On
     mov x,chan
 @next:
     inc x
@@ -484,7 +484,7 @@ Note_On:
     mov a,note
     bne @sound
     mov a,#0                    ; a rest: the voice is silent
-    jmp VoiceVol
+    jmp !VoiceVol
 @sound:
     clrc
     adc a,key
@@ -496,16 +496,16 @@ Note_On:
     mov phi,a
     mov y,#2
     mov a,plo
-    call WrVoice
+    call !WrVoice
     mov y,#3
     mov a,phi
-    call WrVoice
+    call !WrVoice
     mov a,chan
     asl a
     asl a
     mov x,a
     mov a,Instruments+3+x       ; the volume: the fourth byte of the part's record
-    jmp PartOn
+    jmp !PartOn
 @drum:
     mov a,note
     bne @hit
@@ -518,40 +518,40 @@ Note_On:
     ; the hat: noise, high and short
     mov a,#SRC_NOISE
     mov y,#4
-    call WrVoice
+    call !WrVoice
     mov a,#$BF
     mov y,#5
-    call WrVoice
+    call !WrVoice
     mov a,#$00
     mov y,#2
-    call WrVoice
+    call !WrVoice
     mov a,#$30
     mov y,#3
-    call WrVoice
+    call !WrVoice
     mov a,#20
-    jmp PartOn
+    jmp !PartOn
 @snare:
     mov a,#SRC_NOISE
     mov y,#4
-    call WrVoice
+    call !WrVoice
     mov a,#$DF
     mov y,#5
-    call WrVoice
+    call !WrVoice
     mov a,#$00
     mov y,#2
-    call WrVoice
+    call !WrVoice
     mov a,#$12
     mov y,#3
-    call WrVoice
+    call !WrVoice
     mov a,#36
-    jmp PartOn
+    jmp !PartOn
 @kick:
     mov a,#SRC_SINE
     mov y,#4
-    call WrVoice
+    call !WrVoice
     mov a,#$EF
     mov y,#5
-    call WrVoice
+    call !WrVoice
     mov a,#$00
     mov kickplo,a
     mov a,#$0A
@@ -559,16 +559,16 @@ Note_On:
     mov kickon,a
     mov y,#2
     mov a,kickplo
-    call WrVoice
+    call !WrVoice
     mov y,#3
     mov a,kickphi
-    call WrVoice
+    call !WrVoice
     mov a,#50
     ; on into PartOn
 
 ; The voice in vbase takes the volume in A and is keyed on at the end of the tick.
 PartOn:
-    call VoiceVol
+    call !VoiceVol
     mov a,chan
     mov x,a
     mov a,Bits+x
@@ -599,10 +599,10 @@ Kick_Tick:
     mov vbase,a
     mov y,#2
     mov a,kickplo
-    call WrVoice
+    call !WrVoice
     mov y,#3
     mov a,kickphi
-    jmp WrVoice
+    jmp !WrVoice
 
 ; ---- the effects ---------------------------------------------------------------------------------------------------------------------------------------
 ; Effect A (1..) starts its layers, each on its own voice of 5-7, taking over what was sounding there.
@@ -655,7 +655,7 @@ Effect_Start:
     mov a,efDelay+x
     bne @wait
     push y
-    call Layer_On
+    call !Layer_On
     pop y
 @wait:
     bra @layer
@@ -672,21 +672,21 @@ Layer_On:
     mov vbase,a
     mov a,efSrc+x
     mov y,#4
-    call WrVoice
+    call !WrVoice
     mov a,#0
     mov y,#5
-    call WrVoice                ; ADSR 1 bit 7 clear: the gain register sets the level
+    call !WrVoice               ; ADSR 1 bit 7 clear: the gain register sets the level
     mov a,#$7F
     mov y,#7
-    call WrVoice
+    call !WrVoice
     mov a,efVol+x
-    call VoiceVol
+    call !VoiceVol
     mov a,efPL+x
     mov y,#2
-    call WrVoice
+    call !WrVoice
     mov a,efPH+x
     mov y,#3
-    call WrVoice
+    call !WrVoice
     mov a,x
     clrc
     adc a,#5
@@ -709,7 +709,7 @@ Effects_Tick:
     beq @sounding
     dec efDelay+x
     bne @next
-    call Layer_On
+    call !Layer_On
     bra @next
 @sounding:
     mov a,efLeft+x
@@ -736,11 +736,11 @@ Effects_Tick:
 @pitch_ok:
     mov a,efPL+x
     mov y,#2
-    call WrVoice
+    call !WrVoice
     mov a,efPH+x
     and a,#$3F
     mov y,#3
-    call WrVoice
+    call !WrVoice
     mov a,efVol+x               ; the volume falls
     setc
     sbc a,efStep+x
@@ -748,11 +748,11 @@ Effects_Tick:
     mov a,#0
 @vol:
     mov efVol+x,a
-    call VoiceVol
+    call !VoiceVol
     dec efLeft+x
     bne @next
     mov a,#0
-    call VoiceVol               ; the end: silence
+    call !VoiceVol              ; the end: silence
 @next:
     inc x
     cmp x,#3

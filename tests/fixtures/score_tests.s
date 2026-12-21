@@ -88,7 +88,6 @@ include "../../src/snes/vram.s"
     expect x, 8
     endtest
 
-    org $9000
 include "../../src/snes/score.s"
 include "../../src/snes/sound.s"
 

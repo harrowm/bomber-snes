@@ -229,7 +229,6 @@ include "../../src/snes/vram.s"
     expect mem16, v_colvram, VRAM_BG1_MAP + $400 + 11
     endtest
 
-    org $9000
 include "../../src/snes/rng.s"
 include "../../src/snes/ground.s"
 include "../../src/snes/assets/ground.inc"

@@ -186,7 +186,7 @@ the headless tests), notes appended here, and a local commit with the `Co-Author
 (Phases are logged here as they finish: what was built, what was measured, what was decided.)
 
 ### Phase 0 (done)
-Skeleton, `make rom` (LoROM, header and checksum by `--format snes`), the harness (`src/harness.rs`: frames, work RAM by the names in `vars.s`, pad, picture, PNG), `tests/boot.rs` (header, boot, frame count, pad), `tests/wide.rs` (16-bit only; no store to a register that wants bytes), the first `.test` fixture. The whole PPU is written by word stores to register pairs and by DMA; `hw.s` lists the pairs. Found: a `.test` ends when the CPU reaches `.endtest`'s address, so code placed right after it must be at an address of its own (issue as65c816#45). Boot takes about 3 frames (the 128 KiB work RAM clear by DMA).
+Skeleton, `make rom` (LoROM, header and checksum by `--format snes`), the harness (`src/harness.rs`: frames, work RAM by the names in `vars.s`, pad, picture, PNG), `tests/boot.rs` (header, boot, frame count, pad), `tests/wide.rs` (16-bit only; no store to a register that wants bytes), the first `.test` fixture. The whole PPU is written by word stores to register pairs and by DMA; `hw.s` lists the pairs. Found: a `.test` ended when the CPU reached `.endtest`'s address, so code placed right after it had to sit at an address of its own (issue as65c816#45, fixed in 0.10.1: the fixtures now include the code straight after the tests). Boot takes about 3 frames (the 128 KiB work RAM clear by DMA).
 
 ### Phase 1 (done)
 `video.s`: PPU set-up by pairs (mode 1, BG3 text on top), video RAM cleared by DMA, the font (an 8 x 8 tile per character, ink and a shadow, from the GS game's 5 x 7 bitmaps) and the text palettes, scroll registers by DMA (vertical -1: the picture shows a layer a line lower than its rows), sprite table hidden. **The sky** is two HDMA channels (CGADD, then CGDATA twice) running from a table per sky, so each of the 224 lines has its own backdrop colour; 8 skies, walked at 5 bits a channel with a golden-ratio dither between neighbouring colours (tools/gen_assets.py). Text goes to a shadow tile map in work RAM and is sent by DMA in the vertical blank, the score line (128 bytes) and the whole map (2 KiB) on separate dirty bits. The fade is a brightness step a frame. Tests (`tests/video.rs`): every line of every sky equals its table, skies lighter downwards and all different, text matches the font pixel for pixel, dirty bits send only what they say, fades, sprites hidden.
@@ -230,7 +230,7 @@ volume ramps) come from `tools/gen_sound.py`; the pitch of every note is a formu
 voices: lead, harmony, bass, arpeggio, drums, and three for effects. The DSP's echo is the room on harmony and arpeggio. Level moves the key
 up and quickens the tempo; SELECT mutes. Commands are two port writes (parameter, then the command with bit 7 flipped). 17 tests in
 `tests/sound.rs` measure the emulator's DSP: voices sounding, pitches, peaks, nothing left hanging, mute, the jingle's return. Boot is
-now half a second (the upload is a handshake a byte). Issue filed: as65c816 #46 (`!label` in SPC700 mode assembles as `$0000`).
+now half a second (the upload is a handshake a byte). Issue filed: as65c816 #46 (`!label` in SPC700 mode assembled as `$0000`; fixed in 0.10.1, and the driver now writes `call !Label` / `jmp !Label`).
 
 ### Phase 8 (done)
 README with screenshots (`make screenshots`), `docs/architecture.md`, `assert cycles_max(...)` budgets on the pure routines (random,

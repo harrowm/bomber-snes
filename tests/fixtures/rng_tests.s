@@ -31,9 +31,7 @@ include "../../src/snes/vars.s"
     expect mem16, v_seed, $8181
     endtest
 
-; The code under test comes after the tests, at an address of its own: a test ends when the CPU reaches its `endtest`, and
-; a routine that began at that very address would end the test on the call.
-    org $9000
+; The code under test comes straight after the tests (assembler 0.10.1 ends a test only at its own `endtest`).
 include "../../src/snes/rng.s"
 
 ; The random number is a few dozen cycles: the main loop may call it freely.

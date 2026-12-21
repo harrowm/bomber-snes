@@ -201,7 +201,6 @@ include "../../src/snes/vars.s"
     expect mem16, v_oamprev, 4
     endtest
 
-    org $9000
 include "../../src/snes/sprites.s"
 
     org $028000

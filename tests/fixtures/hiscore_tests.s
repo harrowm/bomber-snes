@@ -139,7 +139,6 @@ include "../../src/snes/vars.s"
     expect mem16, HISCORE + 20, $3000
     endtest
 
-    org $9000
 include "../../src/snes/hiscore.s"
 
 ; Ranking and inserting are small enough to do in the frame in which the game ends.
