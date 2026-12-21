@@ -93,6 +93,10 @@ pub fn build_rom_from(source: &Path, defines: &[&str]) -> Result<Rom, String> {
             "lorom",
             "--title",
             "BOMBER",
+            "--chipset",
+            "ram-battery",
+            "--ram-kib",
+            "2",
         ])
         .args(defines.iter().flat_map(|d| ["-D", *d]))
         .arg("--symbols")

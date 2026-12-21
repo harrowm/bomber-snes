@@ -41,6 +41,7 @@ t7 = $2E
 
 ; what the interrupt sends (v_dirty)
 DIRTY_HUD = $0001               ; the first two rows of the text layer (the score line)
+DIRTY_LOGO = $0004              ; the logo's four rows of the BG2 map (LOGO_SHADOW)
 DIRTY_TEXT = $0002              ; all of the text layer
 
 STACK_TOP = $1FFF               ; the stack grows down from the end of the first 8 KiB of work RAM
@@ -101,7 +102,8 @@ T_FIGHTER2 = 12
 T_SHELL = 13
 T_BURST = 14                    ; the flak a shell leaves hanging
 T_SCORE = 15                    ; the points that float up where a blimp died
-KINDS = 16
+T_ICON = 16                     ; a picture on the attract pages (placed by the page, not moved by the game)
+KINDS = 17
 ; what a kind is (the flags word of its row in KindTable)
 F_GROUND = 1                    ; stands on the ground, and goes back with it (its world x is in O_A)
 F_BULLET = 2                    ; a bullet kills it
@@ -136,7 +138,36 @@ ST_TITLE = 0
 ST_PLAY = 1
 ST_DYING = 2
 ST_OVER = 3
+ST_NAME = 4
+ST_FADE = 5
 PLAY_TOP = 24                   ; the first line of the playfield (the score is above)
 v_done = $58                    ; the frame (v_frame) the main loop has done its work for
 v_idle = $5A                    ; 1 while the main loop is waiting for the interrupt, else 0
 v_late = $5C                    ; how many frames began while the main loop was still at work (the work took more than a frame)
+
+; ---- the front end -------------------------------------------------------------------------------------------------------
+v_page = $90                    ; the attract page shown (0..PAGES - 1)
+v_pt = $92                      ; frames since the page began
+v_idlet = $94                   ; frames of the title since it began: a whole round of pages and the demo starts
+v_pause = $96                   ; 1 while the game is paused
+v_demo = $98                    ; 1 while the game is the demonstration, played by the pilot
+v_demot = $9A                   ; frames of the demonstration
+v_pdir = $9C                    ; the pilot's course: 0 straight on, 1 up, -1 down
+v_ptime = $9E                   ; frames it keeps it for
+v_fadejob = $A0                 ; what to do when the screen has faded out
+v_nlines = $A2                  ; lines of text on the page (each slides in on its own)
+v_rank = $A4                    ; the place in the table (as a byte offset) a new score takes
+v_npos = $A6                    ; the initial being entered (0..2)
+v_hudfull = $AA                 ; 1 while the score line shows the level and the ships as well (in the game)
+v_nrep = $A8                    ; how long up or down has been held (it repeats)
+
+; work RAM above the object table
+LOGO_SHADOW = $1400             ; the BG2 map's rows 3..6 (4 x 32 words), sent when the logo changes
+HSLIDE = $1500                  ; the HDMA table for BG3's horizontal scroll: for each of the 28 text rows, 8 lines, the scroll
+HSLIDE_END = HSLIDE + 28 * 3
+LINE_ROW = $1560                ; for each line of the page (8 words): its text row
+LINE_S = $1570                  ; and how far from its place it is (pixels, 256 down to 0)
+HISCORE = $1600                 ; 5 entries of 5 words: score (low, high, in BCD) and three letters
+HS_ENTRY = 10
+HS_BYTES = 5 * HS_ENTRY
+NAMEBUF = $1640                 ; the three letters being entered

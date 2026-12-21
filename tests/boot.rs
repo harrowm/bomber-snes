@@ -48,11 +48,7 @@ fn it_boots_to_the_backdrop_colour_and_counts_frames() {
 fn work_ram_is_cleared_and_the_pad_is_read() {
     let mut h = Harness::boot();
     h.run_frames(14);
-    assert_eq!(
-        h.var("v_state"),
-        1,
-        "the game starts itself, until the title comes first (Phase 6)"
-    );
+    assert_eq!(h.var("v_state"), 0, "the program starts at the title");
     assert_eq!(h.var("v_pad"), 0);
     h.press(0x8100); // B and Right
     h.run_frames(3);

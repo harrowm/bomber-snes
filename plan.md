@@ -208,3 +208,15 @@ hanging flak; two-shot blimps with floating points; wreck, new ship with a clear
 Ground pace is now in 256ths of a pixel (51 px/s at level 1). Found by the tests: a blank sprite frame made `Sprite_Put` loop for ever, and
 `Blast` and `Target_Hit` shared a scratch word. `tests/rules.rs` has 24 scene tests, `score_tests.s` 7 unit tests. The harness picture is now
 the frame as it ended, before the program is run on to its wait.
+
+### Phase 6 (done)
+The front end: a title with the logo (BG2) and scrolling mountains with silent targets; five attract pages (controls, ground targets,
+air targets with icons and points, the best scores, credits) of 450 frames each, whose lines slide in from the right one after another
+at 6 pixels a frame; fades between screens (INIDISP brightness, a job run when it is dark); the demonstration after a round of pages
+(a pilot that holds a course for 0.5-1.5 s, looks 96 pixels ahead at the hills, fires and bombs; any button, a crash or 30 s ends it);
+pause on START; a table of five best scores with name entry (up/down with repeat, B to accept) kept in the cartridge's 2 KiB of
+battery RAM (signature and check word; a damaged save is ignored). The sliding costs the CPU nothing: BG3 is 64 tiles wide with only
+the left half used, and an HDMA channel (channel 3) gives each of the 28 rows of text its own horizontal scroll from a 85-byte table in
+work RAM; a page is written once. `tests/frontend.rs` (17 tests), `hiscore_tests.s` (10 unit tests). Found on the way: `jmp (table,x)` at
+the end of a routine can't be followed by the assembler's width tracking (`jsr (table,x)` and `rts` can), and macro arguments need
+parentheses where they are used in arithmetic.

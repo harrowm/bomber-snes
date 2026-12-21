@@ -40,7 +40,7 @@ const O_A: u32 = 20;
 /// A world with the sky empty and the ground still, the ship unhurtable, the score at nought.
 fn world() -> Harness {
     let mut h = Harness::boot();
-    h.run_frames(14);
+    h.start_game();
     h.set_var("v_quiet", 3);
     h.set_var("v_pace", 0);
     h
@@ -451,7 +451,7 @@ const T_NONE_: u16 = 0;
 
 fn mortal() -> Harness {
     let mut h = Harness::boot();
-    h.run_frames(14);
+    h.start_game();
     h.set_var("v_quiet", 1);
     h.set_var("v_pace", 0);
     h
@@ -492,7 +492,8 @@ fn flak_hurts_the_ship() {
 }
 
 #[test]
-fn the_last_ship_ends_the_game_and_a_press_after_a_pause_begins_another() {
+fn the_last_ship_ends_the_game_and_a_press_after_a_pause_goes_back_to_the_title_when_the_score_is_not_a_best()
+ {
     let mut h = mortal();
     h.set_var("v_lives", 1);
     h.set_var("v_score_hi", 0);
@@ -503,22 +504,21 @@ fn the_last_ship_ends_the_game_and_a_press_after_a_pause_begins_another() {
     h.run_frames(200);
     assert_eq!(h.var("v_state"), 3, "game over");
     assert_eq!(h.var("v_lives"), 0);
-    assert_eq!(h.var("v_hi_lo"), 0x0450, "the best score of the session");
     h.press(B);
     h.run_frames(10);
     assert_eq!(
         h.var("v_state"),
         3,
-        "a press at once does not start another game"
+        "a press at once does not end the screen"
     );
     h.press(0);
     h.run_frames(100);
     h.press(B);
-    h.run_frames(3);
-    assert_eq!(h.var("v_state"), 1, "a press after the pause does");
-    assert_eq!(h.var("v_lives"), 3);
-    assert_eq!(h.var("v_score_lo"), 0);
-    assert_eq!(h.var("v_hi_lo"), 0x0450, "the best score stays");
+    h.run_frames(1);
+    h.press(0);
+    h.run_frames(40);
+    assert_eq!(h.var("v_state"), 0, "a press after the pause: the title");
+    assert_eq!(h.var("v_hi_lo"), 0x5000, "the table's best, as it was");
     let _ = START;
 }
 
@@ -569,7 +569,7 @@ fn the_score_line_shows_the_score_the_level_and_the_ships() {
 /// Fly a ghost ship over `frames` frames of ground at `level` and count what is made.
 fn census(level: u16, frames: u32) -> (u32, u32, u32) {
     let mut h = Harness::boot();
-    h.run_frames(14);
+    h.start_game();
     h.set_var("v_quiet", 2); // a ghost: it cannot be hurt
     h.set_var("v_level", level);
     h.set_var("v_dist", 0);

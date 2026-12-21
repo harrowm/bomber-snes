@@ -8,7 +8,7 @@ const BOTTOM: i32 = 200;
 
 fn boot() -> Harness {
     let mut h = Harness::boot();
-    h.run_frames(12);
+    h.start_game();
     h.set_var("v_quiet", 1); // no targets or aircraft: their pictures would cover the ground the tests look at
     h
 }

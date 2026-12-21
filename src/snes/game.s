@@ -50,13 +50,20 @@ Text_Clear:
     inx
     cpx #2048
     bcc @each
-    lda #DIRTY_TEXT
+    lda v_dirty
+    ora #DIRTY_TEXT
     sta v_dirty
     rts
 
 Game_New:
     a16
     i16
+    stz v_demo
+    stz v_pause
+    lda #1
+    sta v_hudfull
+    jsr Slide_Reset
+    jsr Logo_Hide
     jsr Objs_Clear
     stz v_score_lo
     stz v_score_hi
@@ -110,6 +117,23 @@ Game_Tick:
     a16
     i16
     lda v_state
+    cmp #ST_PLAY
+    beq @pausable
+    cmp #ST_DYING
+    bne @run
+@pausable:
+    lda v_demo
+    bne @run
+    lda v_padnew
+    and #PAD_START
+    beq @held
+    jsr Pause_Toggle
+@held:
+    lda v_pause
+    beq @run
+    rts                         ; paused: nothing moves
+@run:
+    lda v_state
     asl a
     tax
     jmp (StateTable,x)
@@ -119,15 +143,18 @@ StateTable:
     word Tick_Play & $FFFF
     word Tick_Dying & $FFFF
     word Tick_Over & $FFFF
-
-Tick_Title:
-    a16
-    i16
-    jmp Game_New                ; (Phase 6: the title screen)
+    word Tick_Name & $FFFF
+    word Tick_Fade & $FFFF
 
 Tick_Play:
     a16
     i16
+    lda v_demo
+    beq @human
+    jsr Demo_Pilot
+    bcc @human
+    rts                         ; (the demonstration is over: the screen is fading)
+@human:
     jsr Ground_Scroll
     jsr Spawn_Air
     jsr Objs_Update
@@ -167,6 +194,10 @@ Tick_Play:
     lda #ST_DYING
     sta v_state
     stz v_stimer
+    lda v_demo
+    beq @mortal
+    fade_to Title_Enter         ; the pilot has crashed: back to the title
+@mortal:
     lda #SND_DEATH
     jmp Sound_Start
 
@@ -222,9 +253,16 @@ Tick_Over:
     cmp #OVER_WAIT
     bcc @wait
     lda v_padnew
-    and #PAD_B | PAD_Y | PAD_START
+    and #PAD_B | PAD_Y | PAD_A | PAD_START
     beq @wait
-    jmp Game_New
+    jsr Hs_Rank
+    cpx #HS_BYTES
+    bcs @no_place
+    stx v_rank
+    fade_to Name_Enter
+    rts
+@no_place:
+    fade_to Title_Enter
 @wait:
     rts
 

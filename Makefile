@@ -16,7 +16,7 @@ test:
 
 dist/bomber.sfc: $(SRC)
 	mkdir -p dist
-	$(ASM) build src/snes/main.s --no-project --format snes --map lorom --title "BOMBER" --symbols dist/bomber.sym -o $@
+	$(ASM) build src/snes/main.s --no-project --format snes --map lorom --title "BOMBER" --chipset ram-battery --ram-kib 2 --symbols dist/bomber.sym -o $@
 rom: dist/bomber.sfc
 
 # Run it in the emulator's window (needs its GUI build)

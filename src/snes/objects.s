@@ -41,6 +41,7 @@ KindTable:
     word SPR_SHELL, 3, SPR_SHELL_W, SPR_SHELL_H, 0, F_HURT | F_ANIM, 1, 0
     word SPR_BURST, 3, SPR_BURST_W, SPR_BURST_H, 0, F_HURT, 1, 0
     word SPR_POINTS, 1, SPR_POINTS_W, SPR_POINTS_H, 0, 0, 1, 0
+    word 0, 0, 24, 24, 0, 0, 1, 0  ; an icon of the attract pages
 assert * - KindTable == KINDS * 16, error, "one row of eight words a kind"
 
 UpdateTable:
@@ -60,6 +61,7 @@ UpdateTable:
     word Shell_Update & $FFFF
     word Burst_Update & $FFFF
     word Score_Update & $FFFF
+    word Nothing_Update & $FFFF  ; an icon
 
 Nothing_Update:
     rts

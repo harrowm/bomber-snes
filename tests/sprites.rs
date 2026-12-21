@@ -17,7 +17,7 @@ const T_BOOM: u16 = 4;
 
 fn boot() -> Harness {
     let mut h = Harness::boot();
-    h.run_frames(14);
+    h.start_game();
     h.set_var("v_quiet", 1); // the sky and the ground are empty: only what the test makes
     h
 }

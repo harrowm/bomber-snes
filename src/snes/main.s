@@ -39,6 +39,9 @@ Reset:
     sta v_seed                  ; (a seed of 0 would stay 0: the generator needs any other)
     jsr Video_Init
     jsr Ground_Init
+    jsr Hs_Init
+    jsr Hs_Load
+    jsr Title_Enter
     lda #$0F
     sta v_bright
     lda #$FF81
@@ -110,6 +113,8 @@ include "sprites.s"
 include "objects.s"
 include "enemies.s"
 include "game.s"
+include "title.s"
+include "hiscore.s"
 include "levels.s"
 include "score.s"
 include "sound.s"

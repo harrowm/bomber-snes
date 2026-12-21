@@ -13,16 +13,16 @@ Ppu_Init:
     sta BGMODE                  ; mode 1 (two 4-bit layers and a 2-bit one), the 2-bit layer on top; no mosaic (MOSAIC = 0)
     lda #VRAM_BG1_MAP >> 8 | 1 | (VRAM_BG2_MAP >> 8) << 8
     sta BG1SC                   ; BG1 64 x 32 tiles ($31), BG2 32 x 32 ($38): BGnSC is the map's address in steps of $400 words, times 4
-    lda #VRAM_TEXT_MAP >> 8
-    sta BG3SC                   ; BG3 32 x 32 ($40); BG4 unused
+    lda #VRAM_TEXT_MAP >> 8 | 1
+    sta BG3SC                   ; BG3 64 x 32 ($41: the text is in the left half, the right half is empty, for text to slide in from); BG4 unused
     lda #VRAM_BG1_TILES >> 12 | (VRAM_FONT >> 12) << 8
     sta BG12NBA                 ; BG12NBA + BG34NBA: where the tiles are, in steps of $1000 words (BG1, BG2 | BG3, BG4)
     stz W12SEL                  ; windows off: W12SEL + W34SEL
     stz WOBJSEL                 ; WOBJSEL + WH0
     stz WH1                     ; WH1 + WH2
     stz WH3                     ; WH3 + WBGLOG
-    lda #$1500
-    sta WOBJLOG                 ; WOBJLOG, and TM = the ground (BG1), the text (BG3) and the sprites (bit 4) on the main screen
+    lda #$1700
+    sta WOBJLOG                 ; WOBJLOG, and TM = the ground (BG1), the logo (BG2), the text (BG3) and the sprites (bit 4)
     stz TS                      ; TS + TMW: nothing on the sub screen
     stz TSW                     ; TSW + CGWSEL
     lda #$E000
@@ -126,8 +126,13 @@ Sky_Init:
     sta A1B + $10
     lda #DMA_2WR | (CGDATA & $FF) << 8
     sta DMAP + $20              ; channel 2: two bytes a line to CGDATA
-    lda #$0600
-    sta v_hdma                  ; HDMA on for channels 1 and 2 (the mask is the high byte)
+    lda #DMA_2WR | (BG3HOFS & $FF) << 8
+    sta DMAP + $30              ; channel 3: two bytes a band of 8 lines to BG3's horizontal scroll (the table is in work RAM)
+    lda #HSLIDE
+    sta A1T + $30
+    stz A1B + $30
+    lda #$0E00
+    sta v_hdma                  ; HDMA on for channels 1, 2 and 3 (the mask is the high byte)
     lda #$FFFF
     sta v_skyshown              ; (not yet any)
     stz v_sky
@@ -212,16 +217,26 @@ Vblank_Send:
     stz OAMADDL                 ; OAMADDL + OAMADDH: from the first sprite
     dma_run 0,DMA_1REG | (OAMDATA & $FF) << 8,OAM_SHADOW,544
     lda v_dirty
+    and #DIRTY_LOGO
+    beq @nologo
+    eor v_dirty
+    sta v_dirty                 ; (that bit off)
+    vram_dma VRAM_BG2_MAP + 3 * 32,LOGO_SHADOW,256
+@nologo:
+    lda v_dirty
     and #DIRTY_TEXT
     beq @hud
-    stz v_dirty
+    lda v_dirty
+    and #$FFFF - (DIRTY_HUD | DIRTY_TEXT)
+    sta v_dirty                 ; (the whole layer goes, the score line with it)
     vram_dma VRAM_TEXT_MAP,TEXT_MAP,2048
     rts
 @hud:
     lda v_dirty
     and #DIRTY_HUD
     beq @none
-    stz v_dirty
+    eor v_dirty
+    sta v_dirty
     vram_dma VRAM_TEXT_MAP,TEXT_MAP,128
 @none:
     rts

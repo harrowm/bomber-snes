@@ -9,7 +9,8 @@ const SKIES: [&str; 8] = [
 
 fn boot() -> Harness {
     let mut h = Harness::boot();
-    h.run_frames(12); // clearing memory takes about 3 frames
+    h.start_game(); // (clearing memory takes about 3 frames)
+    h.set_var("v_quiet", 1);
     h
 }
 

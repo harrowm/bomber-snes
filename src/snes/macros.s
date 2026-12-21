@@ -47,3 +47,35 @@ macro text x, y, pal, label
     ldx #label
     jsr Text_String
 endmacro
+
+; ---- the front end's ----
+; The screen fades out, and then the routine is run (see Tick_Fade).
+macro fade_to job
+    lda #job & $FFFF
+    sta v_fadejob
+    stz v_bright
+    lda #ST_FADE
+    sta v_state
+endmacro
+
+macro line_c row, label
+    lda #row
+    ldx #label
+    jsr Line_C
+endmacro
+
+; An icon, a name and the points: the icon is centred on x = 40, on the row.
+macro line_i row, frame, w, h, name, points
+    lda #row
+    sta u0
+    lda #frame
+    sta u1
+    lda #40 - (w) / 2
+    sta u2
+    lda #(row) * 8 + 4 - (h) / 2
+    sta u3
+    lda #points
+    sta u4
+    ldx #name
+    jsr Line_I
+endmacro

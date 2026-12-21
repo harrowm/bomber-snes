@@ -26,6 +26,10 @@ impl Harness {
         Self::from_rom(rom)
     }
 
+    fn boot_unrun() -> Self {
+        Self::with_defines(&[])
+    }
+
     pub fn from_rom(rom: Rom) -> Self {
         let cart = Cartridge::from_image(&rom.bytes).expect("a SNES image");
         Harness {
@@ -92,6 +96,33 @@ impl Harness {
     /// Hold these buttons (the JOY1 word: B Y Select Start Up Down Left Right A X L R) from the next frame.
     pub fn press(&mut self, buttons: u16) {
         self.c.snes.joypads.pads[0] = buttons;
+    }
+
+    /// The cartridge's battery RAM, as the program has left it.
+    pub fn sram(&self) -> Vec<u8> {
+        self.c.snes.cart.sram().to_vec()
+    }
+
+    /// Power on with this battery RAM in the cartridge (as if the file beside the ROM had been kept).
+    pub fn boot_with_sram(sram: &[u8]) -> Self {
+        let mut h = Self::boot_unrun();
+        h.c.snes.cart.load_sram(sram);
+        h
+    }
+
+    /// Begin a game as a player does: START on the title, then the screen fades out and the game is made. (Leaves the pad free.)
+    pub fn start_game(&mut self) {
+        self.run_frames(14);
+        self.press(0x1000);
+        for _ in 0..200 {
+            self.run_frames(1);
+            if self.var("v_state") == 1 {
+                break;
+            }
+        }
+        self.press(0);
+        assert_eq!(self.var("v_state"), 1, "the game did not begin");
+        self.run_frames(18); // (the screen fades in again in 15)
     }
 
     /// The picture of the last whole frame (as `run_frames` left it).

@@ -97,6 +97,8 @@ Hud_Update:
     jsr Hud_Digits
     lda v_hi_lo
     jsr Hud_Digits
+    lda v_hudfull
+    beq @mark
     lda v_level
     inc a
     jsr Bin_To_Bcd
@@ -106,6 +108,7 @@ Hud_Update:
     jsr Bin_To_Bcd
     ldx #((SCORE_ROW + 1) * 32 + 24) * 2
     jsr Hud_Digits2
+@mark:
     lda v_dirty
     ora #DIRTY_HUD
     sta v_dirty
