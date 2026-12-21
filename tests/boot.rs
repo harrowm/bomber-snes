@@ -1,6 +1,6 @@
 //! Phase 0: the cartridge builds, has a valid header, boots, shows its backdrop colour and keeps counting frames.
 use bomber_snes::asm::build_rom;
-use bomber_snes::harness::{Harness, rgb15};
+use bomber_snes::harness::Harness;
 
 #[test]
 fn the_header_is_a_valid_lorom_header() {
@@ -33,8 +33,10 @@ fn it_boots_to_the_backdrop_colour_and_counts_frames() {
         "frames counted: {}",
         h.var("v_frame")
     );
-    assert_eq!(h.pixel(10, 10), rgb15(0x5C00), "the backdrop");
-    assert_eq!(h.pixel(250, 220), rgb15(0x5C00));
+    // the backdrop is the sky (a colour for each line, Phase 1): the same all along a line, and not black
+    assert_eq!(h.pixel(10, 10), h.pixel(250, 10), "the backdrop");
+    assert_ne!(h.pixel(10, 10), 0);
+    assert_eq!(h.pixel(250, 220), h.pixel(3, 220));
     let n = h.var("v_frame");
     h.run_frames(60);
     assert_eq!(h.var("v_frame") - n, 60, "one interrupt a frame");

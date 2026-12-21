@@ -12,6 +12,9 @@ v_state = $0A                   ; the game's state
 v_nmi = $0C                     ; the screen needs its tables sent (set by the main loop, cleared by the interrupt)
 v_bright = $0E                  ; the brightness the screen is fading to, 0 to 15
 v_hdma = $12                    ; the HDMA channels that are on, as the HIGH byte of a word (the word goes to MDMAEN + HDMAEN)
+v_dirty = $14                   ; what the interrupt must send: DIRTY_ bits
+v_sky = $16                     ; the sky (0..7) the HDMA tables are to show
+v_skyshown = $18                ; and the one they show
 v_fade = $10                    ; and the brightness it is at
 t0 = $20                        ; scratch
 t1 = $22
@@ -22,7 +25,12 @@ t5 = $2A
 t6 = $2C
 t7 = $2E
 
+; what the interrupt sends (v_dirty)
+DIRTY_HUD = $0001               ; the first two rows of the text layer (the score line)
+DIRTY_TEXT = $0002              ; all of the text layer
+
 STACK_TOP = $1FFF               ; the stack grows down from the end of the first 8 KiB of work RAM
+TEXT_MAP = $0500                ; the text layer's tile map, 32 x 32 words, as the program builds it
 OAM_SHADOW = $0200              ; the sprite table as the program builds it (544 bytes), sent by DMA every frame
 
 ; the buttons (JOY1 as a word: the first byte read is the high one)

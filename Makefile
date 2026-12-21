@@ -5,8 +5,8 @@ SRC := $(wildcard src/snes/*.s) $(wildcard src/snes/*/*.s) $(wildcard src/snes/a
 
 check: fmt clippy unit test
 fmt:
-	cargo fmt --all --check
-	$(ASM) fmt --dotless --check $(wildcard src/snes/*.s) $(wildcard src/snes/*/*.s) $(wildcard tests/fixtures/*.s)
+	cargo fmt --check
+	$(ASM) fmt --dotless --check $(wildcard src/snes/*.s) $(wildcard src/snes/*/*.s) $(wildcard src/snes/assets/*.inc) tests/fixtures/*.s
 clippy:
 	cargo clippy --all-targets -- -D warnings
 unit:
@@ -22,3 +22,10 @@ rom: dist/bomber.sfc
 # Run it in the emulator's window (needs its GUI build)
 run: rom
 	cd ../snes-rs && cargo run --release -- $(CURDIR)/dist/bomber.sfc
+
+# What the generators write is run through the assembler's formatter, as `make check` expects.
+.PHONY: assets
+assets:
+	python3 tools/gen_assets.py src/snes/assets
+	$(ASM) fmt --dotless --force --write src/snes/assets/*.inc
+	rm -rf tools/__pycache__

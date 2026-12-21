@@ -48,6 +48,18 @@ impl Rom {
     }
 }
 
+impl Rom {
+    /// The byte the cartridge holds at a 24-bit LoROM address (bank, then an address of $8000 or more).
+    pub fn at(&self, addr: u32) -> u8 {
+        let (bank, off) = (addr >> 16 & 0x7F, addr & 0x7FFF);
+        self.bytes[(bank * 0x8000 + off) as usize]
+    }
+
+    pub fn word_at(&self, addr: u32) -> u16 {
+        u16::from(self.at(addr)) | u16::from(self.at(addr + 1)) << 8
+    }
+}
+
 /// Build `src/snes/main.s` as a LoROM cartridge. `defines` are `-D NAME` options (a build flag such as `FPS_HUD`).
 pub fn build_rom(defines: &[&str]) -> Result<Rom, String> {
     build_rom_from(&root().join("src/snes/main.s"), defines)

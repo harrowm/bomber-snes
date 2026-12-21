@@ -184,3 +184,9 @@ the headless tests), notes appended here, and a local commit with the `Co-Author
 ## 6. Status
 
 (Phases are logged here as they finish: what was built, what was measured, what was decided.)
+
+### Phase 0 (done)
+Skeleton, `make rom` (LoROM, header and checksum by `--format snes`), the harness (`src/harness.rs`: frames, work RAM by the names in `vars.s`, pad, picture, PNG), `tests/boot.rs` (header, boot, frame count, pad), `tests/wide.rs` (16-bit only; no store to a register that wants bytes), the first `.test` fixture. The whole PPU is written by word stores to register pairs and by DMA; `hw.s` lists the pairs. Found: a `.test` ends when the CPU reaches `.endtest`'s address, so code placed right after it must be at an address of its own (issue as65c816#45). Boot takes about 3 frames (the 128 KiB work RAM clear by DMA).
+
+### Phase 1 (done)
+`video.s`: PPU set-up by pairs (mode 1, BG3 text on top), video RAM cleared by DMA, the font (an 8 x 8 tile per character, ink and a shadow, from the GS game's 5 x 7 bitmaps) and the text palettes, scroll registers by DMA (vertical -1: the picture shows a layer a line lower than its rows), sprite table hidden. **The sky** is two HDMA channels (CGADD, then CGDATA twice) running from a table per sky, so each of the 224 lines has its own backdrop colour; 8 skies, walked at 5 bits a channel with a golden-ratio dither between neighbouring colours (tools/gen_assets.py). Text goes to a shadow tile map in work RAM and is sent by DMA in the vertical blank, the score line (128 bytes) and the whole map (2 KiB) on separate dirty bits. The fade is a brightness step a frame. Tests (`tests/video.rs`): every line of every sky equals its table, skies lighter downwards and all different, text matches the font pixel for pixel, dirty bits send only what they say, fades, sprites hidden.

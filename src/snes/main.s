@@ -8,6 +8,7 @@
 include "hw.s"
 include "vars.s"
 include "macros.s"
+include "vram.s"
 
     org $8000
 
@@ -34,13 +35,16 @@ Reset:
     plb                         ; the data bank is 0, where the registers and the direct page are
     lda #0
     tcd
-    jsr Ppu_Init
+    jsr Video_Init
+    text 13,12,0,TxtTitle
     lda #$0F
     sta v_bright
     lda #$FF81
     sta NMITIMEN                ; NMI on, auto-joypad on
-    lda #$000F
-    sta INIDISP                 ; the screen on, full brightness (OBSEL = 0)
+    lda #$000F | OBSEL_VALUE << 8
+    sta INIDISP                 ; the screen on, full brightness
+    lda #$0F
+    sta v_fade
 
 Main_Loop:
     lda v_frame
@@ -61,6 +65,7 @@ Nmi:
     phy
     lda RDNMI                   ; acknowledge (and RDNMI's neighbour, TIMEUP, which nothing uses)
     inc v_frame
+    jsr Vblank_Send
     ply
     plx
     pla
@@ -84,23 +89,20 @@ Pad_Read:
     sta v_padnew                ; the buttons that went down
     rts
 
-; The pictures' own set-up comes in Phase 1; for now the screen is the backdrop colour alone.
-Ppu_Init:
-    lda #$0080
-    sta VMAIN                   ; (VMAIN = $80: the address steps after the high byte; VMADDL is set next)
-    stz VMADDL
-    dma_run 0,DMA_2REG | DMA_FIXED | (VMDATAL & $FF) << 8,ZeroWord,0
-    stz CGADD_PAIR              ; colour 0 (the pair $2120 + CGADD: nothing is written to CGDATA)
-    dma_run 0,DMA_2WR | (CGDATA & $FF) << 8,Backdrop,2
-    stz TM                      ; no layers: the backdrop alone (TM + TS)
-    rts
-
 ZeroWord:
     word 0
-Backdrop:
-    word $5C00                  ; a blue (BGR 15-bit: blue in the top five bits)
 
 include "rng.s"
+include "video.s"
+
+TxtTitle:
+    byte "BOMBER", 0
+
+; ---- the program's tables and pictures, in the next bank of the cartridge -----------------------------------------
+    org $018000
+include "assets/sky.inc"
+include "assets/font.inc"
+include "assets/palette.inc"
 
 ; ---- the vectors ----------------------------------------------------------------------------------------------
     org $FFE0
